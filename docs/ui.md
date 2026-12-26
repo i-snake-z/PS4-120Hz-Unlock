@@ -1,0 +1,171 @@
+# The app UI
+
+Design notes for the **PS4 120Hz Unlock** screen: what the grid lists, the header chips, the hint bar, the cards and the colours. For installation and usage see the [README](../README.md).
+
+---
+
+## What the app lists
+
+The grid shows **games**, not every package on the console. `store.c` reads the
+title id of each `/user/appmeta` entry and its `CONTENT_ID` out of
+`/system_data/priv/appmeta/<TITLE_ID>/param.sfo`, and leaves the entry out when
+neither says "retail":
+
+| package | title id | `CONTENT_ID` | listed |
+|---|---|---|---|
+| RDR2 | `CUSA03041` | `UP1004-CUSA03041_00-REDEMPTION000002` | yes |
+| The PlayRoom | `CUSA00001` | `IP9100-CUSA00001_00-PLAYROOM00000000` | yes |
+| Apollo Save Tool | `APOL00004` | `IV0000-APOL00004_00-APOLLO0000000PS4` | no |
+| PS4-Xplorer | `LAPY20009` | `ED1234-LAPY20009_00-PS4XPLORER200000` | no |
+| FPKGi | `PKGI13337` | `ED1633-PKGI13337_00-0000000000000000` | no |
+
+So: a `CUSA` title id, or a Sony-style content id (`UP/EP/JP/HP/IP` + a publisher
+number that is not `0000`), means game; a made-up id is homebrew and the card is
+skipped (measured on the console: 20 games kept, 9 homebrew entries left out -
+the app itself among them). Two things stay listed anyway: a title that already
+has `/data/hz120/<TITLE_ID>.ini` or a line in `plugins.ini`, so anything set up
+with `tools/deploy.py` can never vanish from the grid. Retail media apps keep a
+`CUSA` id and therefore remain. `STORE_HIDE_HOMEBREW 0` in
+`app/hz120cfg/src/config.h` restores the full list - no other code changes.
+
+The card title is the `TITLE` string of that `param.sfo`, reduced to the plain
+ASCII the bitmap font can draw (`font.c` holds 0x20..0x7e and draws one `?` per
+byte of anything else, which is why `PokÃ©mon` used to read `Pok??mon`):
+accents lose their mark (`PokÃ©mon` -> `Pokemon`, `ÅŒkami` -> `Okami`), curly
+quotes and dashes become their ASCII twin, and whatever has no ASCII form
+(`â„¢ Â® Â©`, CJK) is dropped - a literal `?` too. A title left with nothing shows
+its title id instead (`store.c`, `title_clean`).
+
+---
+
+## The header
+
+```
+PS4 120HZ UNLOCK                     ( 1920X1080 @ 120 HZ ) ( TV 0X71CC4D27 ) ( PLUGIN OK )
+```
+
+The app name sits on the left (`PS4` in teal); what the console reports is one
+chip per fact on the right - a pill tinted with its state colour, a dot in that
+colour, the label in a lightened tint of it:
+
+- `1920X1080 @ 120 HZ` - what the video-out driver reports right now. Teal when
+  the output is already at 120 Hz, yellow while it is not.
+- `TV 0X71CC4D27` - the EDID fingerprint (`avs_edid_crc`), the same value the
+  app writes as `trust=`; the chip reads `TV UNKNOWN` (yellow) when the raw EDID
+  could not be read.
+- `PLUGIN OK` / `PLUGIN MISSING` - whether `/data/GoldHEN/plugins/hz120.prx` is
+  on disk when the app starts. The app only looks; the file is copied there from
+  the PC (see "Install" in the [README](../README.md)), and `PLUGIN MISSING`
+  (red) means that copy has not been done (or is another name/path).
+- `NO GOLDHEN` (red) - only when GoldHEN's SDK syscall (500) does not answer at
+  all. The app asks it twice: command 0 for the SDK version, then command 2
+  (jailbreak) because that is the one the app actually needs to reach
+  `/user/appmeta` and `/data/hz120`. **GoldHEN 2.4b18 answers `-1` to command
+  0** - the plugin's own `sys_sdk_version()` logs `goldhen_sdk=0xffffffff` for
+  every title - so the version stays unknown (`0xffffffff`) and the badge stays
+  dark on a working install. The klog line reads
+  `goldhen=0xffffffff (cmd 0 silent, credential door ok)`.
+
+The chips are laid out from the right edge with `gfx_text_w()`, so a longer
+label (`PLUGIN MISSING`) or one more chip (`NO GOLDHEN`) just pushes the row
+left - nothing is positioned by hand.
+
+---
+
+## The hint bar
+
+The four hints at the bottom carry the real PlayStation button art - X, L1/R1,
+the d-pad and O - instead of lettered pills. The art is baked into
+`app/hz120cfg/src/padart.c` as pixel arrays: 44x44 for X and O, 48x30 for the
+shoulder buttons, 48x48 for the d-pad, one `0xAARRGGBB` word per pixel with the
+coverage in the high byte. `gfx_blit_a()` blends by that byte, so the transparent
+corners of the art let the panel show through. Nothing is decoded on the console -
+the art is plain `const` arrays like the font, and no image file or third-party
+graphic is shipped with the app.
+
+```
+ENABLE / DISABLE      CAP AT 40 ON / OFF      MOVE      EXIT
+     (X)                  (L1) (R1)          (d-pad)     (O)
+```
+
+The panel itself is a rounded glass rect with a vertical gradient
+(`COL_FOOT_TOP` -> `COL_FOOT_BOT`) and a 3 px teal-to-blue strip along its top
+edge, drawn with `gfx_grad_h()`.
+
+`padart.c` is edited by hand (or replaced by your own rasteriser): there is no
+generator script in this repo, and the console build needs none.
+
+---
+
+## The cards
+
+One card per title, 432x240 in a 4x3 grid, glass with a **frame in the title's
+state colour** - readable from across the room without reading the text:
+
+| frame | means |
+|---|---|
+| teal `#00AB9F` | `120 HZ ON` and `trust=` names this TV |
+| yellow `#F3C300` | `120 HZ ON` but `OTHER TV` / `NO TRUST` |
+| blue-grey `COL_OFF` | not enabled (`120 HZ OFF`) |
+| bright accent blue, 3 px, plus a halo | the card under the cursor |
+
+The legend in the section row (`120 HZ`, `OTHER TV`, `OFF`) is the same three
+colours. Inside a card: the icon sits in a dark rounded well (`COL_ICON_BG`), to
+its right the name (`FONT_M`, two lines of at most `TILE_TEXT_W`), the title id
+(`FONT_S`) and the two state lines (`FONT_SB`).
+
+A one-line name is not left up at the top with a hole under it: `wrap2()` decides
+the line count first, and a title that fits in one line is drawn in the second
+title slot and the three rows under it move up by `TILE_ONE_DY_INFO` - the ink of
+a one-line card spans rows 46..194, centred in the card, exactly the rhythm of a
+two-line card (`TILE_ONE_DY_TITLE`, `TILE_ONE_DY_INFO` in `config.h`). Both the
+`FONT_M` cell (43 rows) and its line pitch (`TILE_TITLE_DY` 37) come from the
+generated font, where the 6 extra rows below the baseline belong to the
+descenders of `y g p j ,` - see `tools/mkfont.py` and the note in `font.h`.
+
+---
+
+## Colours
+
+The whole screen is built out of a four-colour swatch - red, yellow, teal, blue -
+not a highlight on a dark list:
+
+| swatch | hex | means |
+|---|---|---|
+| red | `#DF0024` | `PLUGIN MISSING`, `NO GOLDHEN` |
+| yellow | `#F3C300` | `OTHER TV`, `NO TRUST`, `TV UNKNOWN`, `NO TITLES FOUND`, output not at 120 Hz |
+| teal | `#00AB9F` | `120 HZ ON`, `PLUGIN OK`, a card that is ready |
+| blue | `#2E6DB4` | the accent: `n FOUND` pill, `TV ...` chip, the cursor, page pill, ribbon |
+
+Where they are used:
+
+- **ribbon** - the four swatch colours run as a 12 px strip along the top and
+  the bottom edge of the screen (red | yellow | teal | blue, each segment a
+  gradient from 70% to full), `draw_ribbon()`. That strip is the app's signature.
+- **backdrop** - a three-stop vertical gradient from teal `#0D3E4C` at the top
+  through deep blue `#0B2136` (row 400) to near black `#05080D` at the bottom
+  (`gfx_grad_v()`); the screen is visibly blue-green instead of flat navy.
+- **cards** - glass gradient `#17293E` -> `#0C1521`, lighter under the cursor
+  (`#25496F` -> `#12233A`), 16 px corners, with the frame in the state colour of
+  "The cards" above and a bright `#5AA7F0` 3 px frame + halo on the cursor.
+- **chips, pill, strips** - tinted pills: `gfx_mix()` puts a swatch 18% over the
+  backdrop for the chip fill and 51% for its outline, the `n FOUND` pill is a
+  `gfx_pill_grad_h()` from `#2E6DB4` to `#3F7FC9`, the footer strip a
+  `gfx_grad_h()` from teal to blue.
+- **text** - `#F2F7FF`, dim `#93A6BC`, and the swatch colours for state words.
+
+Three values are not the swatch as printed, because a fill colour is too dim as
+24 px text on a dark ground: `COL_RED_TX` `#FF5A6E`, `COL_ACCENT_TX` `#5AA7F0`
+(the accent used for text, the cursor frame, the page pill) and `COL_OFF`
+`#4C6889` (the frame of a card that is off). Everything else is the swatch
+itself. All of it lives in the `COL_*` block of
+`app/hz120cfg/src/config.h`; `python tools/uipreview.py` draws the screens with
+these values (`logs/preview1..3.png`), and that script needs no console.
+
+`gfx.h` has the three primitives the look is made of: `gfx_mix(a, b, w)` (blend
+two colours), `gfx_grad_h()` / `gfx_grad_v()` (lerped rect) and the rounded
+`gfx_round_grad_v()` / `gfx_pill_grad_h()`.
+
+---
+
+Back to the [README](../README.md).

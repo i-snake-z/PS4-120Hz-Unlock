@@ -1,0 +1,1113 @@
+/*
+ * hz120.prx - per-game patch plugin for GoldHEN (FW 11.00).
+ *
+ * Loaded only into the titles that name it in /data/GoldHEN/plugins.ini, so a
+ * title WITHOUT a line there is untouched: the ini section is the switch, no
+ * in-plugin title table. What the plugin does for a title comes from that
+ * title's own file /data/hz120/<TITLE_ID>.ini (common/hzcfg.h).
+ *
+ * STEP 2 - 120 Hz with a dead-man switch. With hz120=1 in the title's ini:
+ *
+ *   1. the marker /data/hz120/hz_live-<TID> is written FIRST, holding the mode
+ *      that is on screen right now and the fingerprint of the display (EDID)
+ *   2. change to 1080p / refresh ordinal 13 (119.88 Hz) against device 0x7000,
+ *      one retry with flag 0x8000 and only on 0x809a0005
+ *   3. the mode is read back; anything but ordinal 13 reverts at once
+ *   4. 15 s to confirm: if /data/hz120/keep-<TID> does not appear, the old mode
+ *      is restored and the marker removed
+ *   5. the mode is held until the title exits (plugin_unload restores it) and a
+ *      marker found at the next plugin_load is turned back first
+ *
+ * STEP 3 - the cap. cap=N in the same ini holds the title to at most N presented
+ * frames per second by forcing the vblank divider of sceVideoOutSetFlipRate
+ * (GoldHEN's force_30_fps uses the same call to hold a title at 30). cap=0
+ * leaves the game's own value alone and only logs what it asked for. The hook
+ * is the title's own import slot of that call - nothing in the game or in a
+ * system library is patched, and no thread or timer is involved (see "pointing
+ * the import" below for the measurements that ruled the alternatives out).
+ *
+ * Every failure path logs and does nothing else. There is no retry loop and no
+ * second code path that could act after a failure.
+ *
+ * Why the log is written with sceKernelOpen/Write instead of stdio: plugin_load
+ * runs before libc's stdio is usable in a game process - fopen there faults in
+ * libSceLibcInternal. snprintf and the kernel calls are fine; FILE* is not.
+ */
+#include <Common.h>
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <orbis/libkernel.h>
+
+#include "avs.h"
+#include "hzcfg.h"
+
+#define HZ_LOG_DIR "/data/hz120"
+
+#define attr_public        __attribute__((visibility("default")))
+#define attr_module_hidden __attribute__((weak)) __attribute__((visibility("hidden")))
+
+/* ------------------------------------------------------------------ log --- */
+
+static char g_title[16];
+static char g_log_path[64];
+static int  g_log_fd = -1;
+
+/* One line, to the kernel log and to the title's log file. The kernel log is
+ * the only channel that exists before the file is open (and when the process is
+ * not a game, so no file is ever opened). */
+static void hlog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void hlog(const char *fmt, ...)
+{
+	char    msg[400];
+	char    line[440];
+	va_list ap;
+	int     n;
+
+	va_start(ap, fmt);
+	vsnprintf(msg, sizeof(msg), fmt, ap);
+	va_end(ap);
+
+	n = snprintf(line, sizeof(line), "[hz120] %s\n", msg);
+	if (n <= 0)
+		return;
+	if ((size_t)n >= sizeof(line))
+		n = (int)sizeof(line) - 1;
+
+	sceKernelDebugOutText(0, line);
+	if (g_log_fd >= 0)
+		(void)sceKernelWrite(g_log_fd, line, (size_t)n);
+}
+/* --------------------------------------------------- credential window --- */
+/*
+ * A game process is sandboxed and its libSceAvSetting requests are refused
+ * until it carries SceShellCore's credentials. GoldHEN's syscall 500 swaps the
+ * credential block and hands the old one back; the window is the time between
+ * those two calls and nothing else runs inside it.
+ *
+ *   full_fs = 0   upgrades cr_paid / cr_caps only, root directory untouched
+ *   full_fs = 1   a real jailbreak (root + prison), used only when 0 was refused
+ *
+ * If the restore fails twice the credentials may be gone for good, so the plugin
+ * stops switching anything for the rest of the session (g_priv_broken).
+ */
+static volatile int g_priv_lock;
+static volatile int g_priv_broken;
+static int          g_full_jb;
+
+static int priv_enter(struct jailbreak_backup *jb, int full_fs)
+{
+	struct jailbreak_backup set;
+
+	if (__atomic_load_n(&g_priv_broken, __ATOMIC_ACQUIRE))
+		return 0;
+	while (__atomic_exchange_n(&g_priv_lock, 1, __ATOMIC_ACQUIRE))
+		sceKernelUsleep(100);
+	if (__atomic_load_n(&g_priv_broken, __ATOMIC_ACQUIRE)) {
+		__atomic_store_n(&g_priv_lock, 0, __ATOMIC_RELEASE);
+		return 0;
+	}
+	memset(jb, 0, sizeof(*jb));
+	if (sys_sdk_jailbreak(jb) != 0) {
+		__atomic_store_n(&g_priv_lock, 0, __ATOMIC_RELEASE);
+		return 0;
+	}
+	memset(&set, 0, sizeof(set));
+	if (full_fs) {
+		if (sys_sdk_jailbreak(&set) != 0)
+			set = *jb;
+	} else {
+		set = *jb;
+	}
+	set.cr_paid = 0x3800000000010003ULL;   /* SceShellCore */
+	set.cr_caps[0] = ~0ULL;
+	set.cr_caps[1] = ~0ULL;
+	(void)sys_sdk_unjailbreak(&set);
+	return 1;
+}
+
+static void priv_leave(struct jailbreak_backup *jb, int had)
+{
+	int rc;
+
+	if (!had)
+		return;
+	rc = sys_sdk_unjailbreak(jb);
+	if (rc != 0)
+		rc = sys_sdk_unjailbreak(jb);
+	if (rc != 0) {
+		__atomic_store_n(&g_priv_broken, 1, __ATOMIC_RELEASE);
+		hlog("priv: ERROR credential restore failed (rc=%d) - all switching disabled for this session", rc);
+	}
+	__atomic_store_n(&g_priv_lock, 0, __ATOMIC_RELEASE);
+}
+
+/* ------------------------------------------------------- modules + calls --- */
+
+static int g_vo = -1;   /* libSceVideoOut module id, <0 = not found */
+static int g_av = -1;   /* libSceAvSetting module id, <0 = not found */
+
+/*
+ * Find a module that is already loaded (by the symbol it must export - module
+ * names differ between firmwares), else load it: the sandbox path the system
+ * uses for its own libraries, then the bare name, then the real path under a
+ * full jailbreak. <0 = not available.
+ */
+static int mod_open(const char *base_name, const char *probe_sym)
+{
+	uint32_t    handles[256];
+	size_t      count = 0;
+	size_t      i;
+	char        path[160];
+	const char *sandbox = NULL;
+	int         m, hm;
+
+	if (sceKernelGetModuleList(handles, 256, &count) != 0)
+		count = 0;
+	if (count > 256)
+		count = 256;
+
+	for (i = 0; i < count; i++) {
+		void *fn = NULL;
+		if (sceKernelDlsym((int)handles[i], probe_sym, &fn) == 0 && fn != NULL)
+			return (int)handles[i];
+	}
+
+	{
+		typedef const char *(*sb_word_fn)(void);
+		sb_word_fn sbword = NULL;
+
+		for (i = 0; i < count && sbword == NULL; i++) {
+			void *p = NULL;
+			if (sceKernelDlsym((int)handles[i], "sceKernelGetFsSandboxRandomWord", &p) == 0 && p != NULL)
+				sbword = (sb_word_fn)p;
+		}
+		if (sbword != NULL)
+			sandbox = sbword();
+	}
+
+	if (sandbox != NULL && sandbox[0]) {
+		snprintf(path, sizeof(path), "/%s/common/lib/%s", sandbox, base_name);
+		m = (int)sceKernelLoadStartModule(path, 0, NULL, 0, NULL, NULL);
+		if (m > 0)
+			return m;
+		hm = 0;
+		if (sys_dynlib_load_prx(path, &hm) == 0 && hm > 0)
+			return hm;
+	}
+
+	m = (int)sceKernelLoadStartModule(base_name, 0, NULL, 0, NULL, NULL);
+	if (m > 0)
+		return m;
+	hm = 0;
+	if (sys_dynlib_load_prx(base_name, &hm) == 0 && hm > 0)
+		return hm;
+
+	snprintf(path, sizeof(path), "/system/common/lib/%s", base_name);
+	{
+		struct jailbreak_backup jb;
+		int had = priv_enter(&jb, 1);
+
+		m = (int)sceKernelLoadStartModule(path, 0, NULL, 0, NULL, NULL);
+		if (m <= 0) {
+			hm = 0;
+			if (sys_dynlib_load_prx(path, &hm) == 0 && hm > 0)
+				m = hm;
+		}
+		priv_leave(&jb, had);
+	}
+	return m;
+}
+
+/* Each call below runs inside the credential window. An answer that is a refusal
+ * gets ONE second try with the full jailbreak; if that works, every later call
+ * in this session uses it straight away (g_full_jb). */
+static int32_t call_init(avs_init_fn fn)
+{
+	struct jailbreak_backup jb;
+	int     had = priv_enter(&jb, g_full_jb);
+	int32_t r = fn();
+
+	priv_leave(&jb, had);
+	if (r < 0 && !g_full_jb && !__atomic_load_n(&g_priv_broken, __ATOMIC_ACQUIRE)) {
+		had = priv_enter(&jb, 1);
+		r = fn();
+		priv_leave(&jb, had);
+		if (r >= 0)
+			g_full_jb = 1;
+	}
+	return r;
+}
+
+static int32_t call_get_cur(avs_get_cur_fn fn, AvsMode *mode)
+{
+	struct jailbreak_backup jb;
+	int     had = priv_enter(&jb, g_full_jb);
+	int32_t r = fn(AVS_DEVICE, mode);
+
+	priv_leave(&jb, had);
+	if (r != 0 && !g_full_jb && !__atomic_load_n(&g_priv_broken, __ATOMIC_ACQUIRE)) {
+		had = priv_enter(&jb, 1);
+		r = fn(AVS_DEVICE, mode);
+		priv_leave(&jb, had);
+		if (r == 0)
+			g_full_jb = 1;
+	}
+	return r;
+}
+
+static int32_t call_get_edid(avs_get_edid_fn fn, uint8_t *edid)
+{
+	struct jailbreak_backup jb;
+	int     had = priv_enter(&jb, g_full_jb);
+	int32_t r = fn(edid);
+
+	priv_leave(&jb, had);
+	if (r != 0 && !g_full_jb && !__atomic_load_n(&g_priv_broken, __ATOMIC_ACQUIRE)) {
+		had = priv_enter(&jb, 1);
+		r = fn(edid);
+		priv_leave(&jb, had);
+		if (r == 0)
+			g_full_jb = 1;
+	}
+	return r;
+}
+
+/* The one call that changes the display. Same credential window and the same
+ * single full-jailbreak retry as above. */
+static avs_change3_fn g_fn_change;
+
+static int32_t call_change(const AvsMode *mode, uint64_t flags)
+{
+	struct jailbreak_backup jb;
+	int     had, r;
+
+	if (g_fn_change == NULL)
+		return -1;
+	had = priv_enter(&jb, g_full_jb);
+	r = g_fn_change(AVS_DEVICE, NULL, NULL, mode, NULL, NULL, flags);
+	priv_leave(&jb, had);
+	if (r != 0 && !g_full_jb && !__atomic_load_n(&g_priv_broken, __ATOMIC_ACQUIRE)) {
+		had = priv_enter(&jb, 1);
+		r = g_fn_change(AVS_DEVICE, NULL, NULL, mode, NULL, NULL, flags);
+		priv_leave(&jb, had);
+		if (r == 0)
+			g_full_jb = 1;
+	}
+	return r;
+}
+
+/* One request, and the only retry the whole plugin allows: the answer that says
+ * "that rate is not in the TV's own list" is asked once more with flag 0x8000.
+ * Any other answer is the last word. */
+static int32_t ask_mode(const AvsMode *mode)
+{
+	int32_t r = call_change(mode, 0);
+
+	if (r == (int32_t)AVS_NOT_OFFERED) {
+		hlog("ask: 0x809a0005 not in the display's own list - one retry with flag 0x8000");
+		r = call_change(mode, AVS_FLAG_CONFIRM);
+	}
+	return r;
+}
+/* --------------------------------------------------- the calls, resolved --- */
+
+static avs_init_fn     g_fn_init;
+static avs_get_cur_fn  g_fn_cur;
+static avs_get_edid_fn g_fn_edid;
+static void           *g_fn_fliprate;   /* sceVideoOutSetFlipRate              */
+static void           *g_fn_flipstatus; /* sceVideoOutGetFlipStatus            */
+static uint64_t        g_base;          /* the eboot's load address            */
+
+static int sym(int mod, const char *name, void **out)
+{
+	*out = NULL;
+	return mod > 0 && sceKernelDlsym(mod, name, out) == 0 && *out != NULL;
+}
+
+static void resolve_calls(void)
+{
+	void *fn;
+
+	g_vo = mod_open("libSceVideoOut.sprx", "sceVideoOutGetResolutionStatus");
+	g_av = mod_open("libSceAvSetting.sprx", "sceAvSettingChangeOutputMode3");
+	hlog("mods: videoOut=%d avSetting=%d", g_vo, g_av);
+
+	if (sym(g_av, "sceAvSettingInit", &fn))
+		g_fn_init = (avs_init_fn)fn;
+	if (sym(g_av, "sceAvSettingChangeOutputMode3", &fn))
+		g_fn_change = (avs_change3_fn)fn;
+	if (sym(g_av, "sceAvSettingGetHdmiRawEdid", &fn))
+		g_fn_edid = (avs_get_edid_fn)fn;
+	if (sym(g_vo, "sceVideoOutGetCurrentOutputMode_", &fn))
+		g_fn_cur = (avs_get_cur_fn)fn;
+	if (sym(g_vo, "sceVideoOutSetFlipRate", &fn))
+		g_fn_fliprate = fn;
+	if (sym(g_vo, "sceVideoOutGetFlipStatus", &fn))
+		g_fn_flipstatus = fn;
+	hlog("sym: init=%d change3=%d edid=%d cur=%d fliprate=%d flipstatus=%d", g_fn_init != NULL,
+	     g_fn_change != NULL, g_fn_edid != NULL, g_fn_cur != NULL, g_fn_fliprate != NULL,
+	     g_fn_flipstatus != NULL);
+}
+
+/* 0 and *m filled = the mode that is on screen, -1 = no answer. */
+static int read_cur(AvsMode *m)
+{
+	memset(m, 0xff, sizeof(*m));
+	m->size = (uint32_t)sizeof(*m);
+	if (g_fn_cur == NULL || call_get_cur(g_fn_cur, m) != 0 || !avs_mode_valid(m)) {
+		memset(m, 0, sizeof(*m));
+		return -1;
+	}
+	return 0;
+}
+
+/* Fingerprint of the display, 0 = unknown. */
+static uint32_t read_edid_crc(void)
+{
+	uint8_t edid[0x210];
+
+	if (g_fn_edid == NULL)
+		return 0;
+	memset(edid, 0, sizeof(edid));
+	if (call_get_edid(g_fn_edid, edid) != 0)
+		return 0;
+	return avs_edid_crc(edid, sizeof(edid));
+}
+
+static void log_state(void)
+{
+	AvsMode  cur;
+	uint8_t  edid[0x210];
+	int32_t  r;
+
+	if (g_fn_init != NULL) {
+		r = call_init(g_fn_init);
+		hlog("sceAvSettingInit rc=0x%08x (full_jb=%d broken=%d)", (unsigned)r, g_full_jb,
+		     __atomic_load_n(&g_priv_broken, __ATOMIC_ACQUIRE));
+	}
+	if (read_cur(&cur) == 0)
+		hlog("cur(dev=0x%x) enc=%u range=%u color=%u depth=%u refresh=%llu (%dHz) res=%llu", (unsigned)AVS_DEVICE,
+		     (unsigned)cur.encoding, (unsigned)cur.range, (unsigned)cur.colorimetry, (unsigned)cur.depth,
+		     (unsigned long long)cur.refresh_rate, avs_hz_from_code(cur.refresh_rate),
+		     (unsigned long long)cur.resolution);
+	else
+		hlog("cur(dev=0x%x): no answer", (unsigned)AVS_DEVICE);
+
+	if (g_fn_edid != NULL) {
+		memset(edid, 0, sizeof(edid));
+		r = call_get_edid(g_fn_edid, edid);
+		if (r == 0)
+			hlog("edid crc32=0x%08x mfg=%02x%02x", (unsigned)avs_edid_crc(edid, sizeof(edid)), edid[8],
+			     edid[9]);
+		else
+			hlog("edid rc=0x%08x", (unsigned)r);
+	}
+}
+
+/* ------------------------------------------------------ files and markers --- */
+
+#define HZ_KEEP_MS 15000   /* how long the new mode has to be confirmed  */
+
+static AvsMode g_saved;      /* the mode that was on screen before the switch */
+static int     g_have_saved;
+static int     g_switched;   /* this session changed the output mode */
+
+static void path_marker(char *out, size_t n)
+{
+	snprintf(out, n, HZ_LOG_DIR "/hz_live-%s", g_title);
+}
+
+static void path_keep(char *out, size_t n)
+{
+	snprintf(out, n, HZ_LOG_DIR "/keep-%s", g_title);
+}
+
+static int file_exists(const char *path)
+{
+	int fd = sceKernelOpen(path, 0 /*O_RDONLY*/, 0);
+
+	if (fd < 0)
+		return 0;
+	sceKernelClose(fd);
+	return 1;
+}
+
+static int file_write(const char *path, const char *data, size_t len)
+{
+	int  fd = sceKernelOpen(path, 0x601 /*O_WRONLY|O_CREAT|O_TRUNC*/, 0666);
+	long w;
+
+	if (fd < 0)
+		return 0;
+	w = (long)sceKernelWrite(fd, data, len);
+	sceKernelClose(fd);
+	return w == (long)len;
+}
+
+static void hex_encode(const void *p, size_t n, char *out)
+{
+	static const char d[] = "0123456789abcdef";
+	const uint8_t    *b = (const uint8_t *)p;
+	size_t            i;
+
+	for (i = 0; i < n; i++) {
+		out[i * 2] = d[b[i] >> 4];
+		out[i * 2 + 1] = d[b[i] & 15];
+	}
+	out[n * 2] = 0;
+}
+
+static int hex_nibble(int c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	return -1;
+}
+
+static int hex_decode(void *p, size_t n, const char *in)
+{
+	uint8_t *b = (uint8_t *)p;
+	size_t   i;
+
+	for (i = 0; i < n; i++) {
+		int hi = hex_nibble((unsigned char)in[i * 2]);
+		int lo = hex_nibble((unsigned char)in[i * 2 + 1]);
+
+		if (hi < 0 || lo < 0)
+			return 0;
+		b[i] = (uint8_t)((hi << 4) | lo);
+	}
+	return 1;
+}
+
+/* Reads up to eight hex digits without touching libc's strtoul. */
+static uint32_t hex_u32(const char *s)
+{
+	uint32_t v = 0;
+	int      i;
+
+	for (i = 0; i < 8; i++) {
+		int d = hex_nibble((unsigned char)s[i]);
+
+		if (d < 0)
+			break;
+		v = (v << 4) | (uint32_t)d;
+	}
+	return v;
+}
+
+/*
+ * The marker: the mode on screen before the switch and the display it belonged
+ * to. Written before the display is touched, removed as soon as the mode is
+ * back. Text so it can be read over FTP in the middle of an experiment.
+ *
+ *     hz120 v1
+ *     edid=0x71cc4d27
+ *     mode=<32 bytes, hex>
+ */
+static int marker_write(const AvsMode *pre, uint32_t edid_crc)
+{
+	char path[64], hex[65], body[160];
+	int  n;
+
+	path_marker(path, sizeof(path));
+	hex_encode(pre, sizeof(*pre), hex);
+	n = snprintf(body, sizeof(body), "hz120 v1\nedid=0x%08x\nmode=%s\n", (unsigned)edid_crc, hex);
+	if (n <= 0 || (size_t)n >= sizeof(body))
+		return 0;
+	return file_write(path, body, (size_t)n);
+}
+
+static int marker_read(AvsMode *pre, uint32_t *edid_crc)
+{
+	char path[64], buf[160];
+	int  fd;
+	long n;
+	char *p;
+
+	path_marker(path, sizeof(path));
+	fd = sceKernelOpen(path, 0 /*O_RDONLY*/, 0);
+	if (fd < 0)
+		return 0;
+	n = (long)sceKernelRead(fd, buf, sizeof(buf) - 1);
+	sceKernelClose(fd);
+	if (n <= 0)
+		return 0;
+	buf[n] = 0;
+
+	*edid_crc = 0;
+	p = strstr(buf, "edid=0x");
+	if (p != NULL)
+		*edid_crc = hex_u32(p + 7);
+	p = strstr(buf, "mode=");
+	if (p == NULL)
+		return 0;
+	memset(pre, 0, sizeof(*pre));
+	return hex_decode(pre, sizeof(*pre), p + 5) && avs_mode_valid(pre);
+}
+
+static void marker_remove(void)
+{
+	char path[64];
+
+	path_marker(path, sizeof(path));
+	(void)sceKernelUnlink(path);
+}
+
+/* ----------------------------------------------------------- the ini file --- */
+
+static void read_title_cfg(HzCfg *cfg)
+{
+	char  path[64];
+	char  buf[512];
+	int   fd;
+	long  n;
+
+	hzcfg_default(cfg);
+	snprintf(path, sizeof(path), HZCFG_DIR "/%s.ini", g_title);
+	fd = sceKernelOpen(path, 0 /*O_RDONLY*/, 0);
+	if (fd < 0) {
+		hlog("cfg: %s absent -> no patch for this title", path);
+		return;
+	}
+	n = (long)sceKernelRead(fd, buf, sizeof(buf) - 1);
+	sceKernelClose(fd);
+	if (n < 0)
+		n = 0;
+	buf[n] = 0;
+	if (!hzcfg_parse(buf, (size_t)n, cfg))
+		hlog("cfg: %s has no known key", path);
+	hlog("cfg: hz120=%d cap=%d trust=0x%08x", cfg->hz120, cfg->cap, (unsigned)cfg->trust);
+}
+
+/* ------------------------------------------------------------- the switch --- */
+
+/* Put the display back to refresh ordinal 3 - the saved descriptor when there
+ * is one, otherwise the safest 1080p the console knows. `why` is only logged. */
+static int revert_mode(const AvsMode *pre, const char *why)
+{
+	AvsMode cur, back;
+	int32_t r;
+
+	if (g_fn_change == NULL) {
+		hlog("revert(%s): no change3 call - nothing done", why);
+		return 0;
+	}
+	if (read_cur(&cur) != 0)
+		memset(&cur, 0, sizeof(cur));          /* unknown: build_60 falls back */
+	avs_mode_build_60(&back, pre, &cur);
+	r = ask_mode(&back);
+	hlog("revert(%s): ChangeOutputMode3 rc=0x%08x -> refresh=%llu res=%llu", why, (unsigned)r,
+	     (unsigned long long)back.refresh_rate, (unsigned long long)back.resolution);
+	return r == 0;
+}
+
+/* A marker on disk means an earlier load switched the mode and never put it
+ * back: undo that first, before anything else is considered. */
+static void recover_from_marker(void)
+{
+	char     path[64];
+	AvsMode  pre;
+	uint32_t crc = 0, now;
+
+	path_marker(path, sizeof(path));
+	if (!file_exists(path))
+		return;
+	if (!marker_read(&pre, &crc)) {
+		hlog("marker: %s unreadable - going to 60 Hz and dropping it", path);
+		revert_mode(NULL, "marker/bad");
+		marker_remove();
+		return;
+	}
+	now = read_edid_crc();
+	if (crc != 0 && now != 0 && crc != now) {
+		hlog("marker: display changed (saved 0x%08x, now 0x%08x) - not restoring the old mode", crc, now);
+		revert_mode(NULL, "marker/other-display");
+	} else {
+		hlog("marker: left behind (saved refresh=%llu res=%llu) - restoring it",
+		     (unsigned long long)pre.refresh_rate, (unsigned long long)pre.resolution);
+		revert_mode(&pre, "marker");
+	}
+	marker_remove();
+}
+
+static void switch_to_120(const HzCfg *cfg)
+{
+	AvsMode  cur, want, back;
+	char     keep[64];
+	uint32_t crc;
+	int32_t  r;
+	int      i, kept = 0;
+
+	if (g_fn_change == NULL || g_fn_cur == NULL) {
+		hlog("switch: calls missing (change3=%d cur=%d) - nothing done", g_fn_change != NULL,
+		     g_fn_cur != NULL);
+		return;
+	}
+	if (read_cur(&cur) != 0) {
+		hlog("switch: no current mode - nothing done");
+		return;
+	}
+	if (cur.refresh_rate == AVS_HZ_120_CODE) {
+		hlog("switch: already at 120 Hz - nothing done");
+		return;
+	}
+
+	path_keep(keep, sizeof(keep));
+	(void)sceKernelUnlink(keep);               /* a stale keep never confirms this run */
+
+	crc = read_edid_crc();
+	avs_mode_build_120(&want, &cur);
+	if (!marker_write(&cur, crc)) {
+		hlog("switch: marker could not be written - REFUSING to touch the display");
+		return;
+	}
+	g_saved = cur;
+	g_have_saved = 1;
+	hlog("switch: asking for res=%llu refresh=13 (from refresh=%llu enc=%u range=%u color=%u depth=%u)",
+	     (unsigned long long)want.resolution, (unsigned long long)cur.refresh_rate,
+	     (unsigned)want.encoding, (unsigned)want.range, (unsigned)want.colorimetry, (unsigned)want.depth);
+
+	r = ask_mode(&want);
+	if (r != 0) {
+		hlog("switch: ChangeOutputMode3 rc=0x%08x - the mode was NOT changed", (unsigned)r);
+		marker_remove();
+		g_have_saved = 0;
+		return;
+	}
+
+	/* the readback is the only proof the console has */
+	if (read_cur(&back) != 0) {
+		hlog("switch: readback failed - reverting");
+		revert_mode(&cur, "readback-failed");
+		marker_remove();
+		g_have_saved = 0;
+		return;
+	}
+	hlog("switch: readback refresh=%llu (%dHz) res=%llu enc=%u depth=%u",
+	     (unsigned long long)back.refresh_rate, avs_hz_from_code(back.refresh_rate),
+	     (unsigned long long)back.resolution, (unsigned)back.encoding, (unsigned)back.depth);
+	if (back.refresh_rate != AVS_HZ_120_CODE) {
+		hlog("switch: the console did not take 120 Hz - reverting");
+		revert_mode(&cur, "not-120");
+		marker_remove();
+		g_have_saved = 0;
+		return;
+	}
+	g_switched = 1;
+
+	/* The settings app is not running while the game is: when the user enabled
+	 * this title there, it wrote the fingerprint of the display it was looking
+	 * at into the ini. Same display now = the confirmation already happened. A
+	 * different display (or no trust at all) counts down as before. */
+	if (cfg->trust != 0) {
+		if (cfg->trust == crc) {
+			(void)sceKernelUnlink(keep);
+			hlog("keep: display 0x%08x is trusted by the ini - holding 120 Hz, no countdown",
+			     (unsigned)crc);
+			return;
+		}
+		hlog("keep: ini trusts 0x%08x but the display is 0x%08x - countdown as usual",
+		     (unsigned)cfg->trust, (unsigned)crc);
+	}
+
+	for (i = 0; i < HZ_KEEP_MS / 250; i++) {
+		if (file_exists(keep)) {
+			kept = 1;
+			break;
+		}
+		sceKernelUsleep(250000);
+	}
+	if (!kept) {
+		hlog("keep: no keep file after %d s - reverting by itself", HZ_KEEP_MS / 1000);
+		revert_mode(&cur, "no-keep");
+		marker_remove();
+		g_switched = 0;
+		g_have_saved = 0;
+		return;
+	}
+	(void)sceKernelUnlink(keep);
+	hlog("keep: confirmed - holding 120 Hz until the title exits");
+}
+
+/*
+ * On unload the mode goes back. If that is refused the marker stays on disk for
+ * the next load to retry.
+ *
+ * Measured on the console (GoldHEN 2.4b18, FW 11.00, CUSA03041): plugin_unload
+ * is NOT called when a title exits - the process is terminated and the plugin
+ * log ends at plugin_load. So in practice recover_from_marker() at the next
+ * load is the path that puts the display back; this hook stays for loaders that
+ * do call it.
+ */
+static void revert_on_unload(void)
+{
+	if (g_switched && g_have_saved) {
+		if (revert_mode(&g_saved, "unload")) {
+			marker_remove();
+			g_switched = 0;
+			g_have_saved = 0;
+		} else {
+			hlog("unload: revert refused - the marker stays for the next load");
+		}
+		return;
+	}
+	recover_from_marker();                     /* does nothing without a marker */
+}
+
+/* --------------------------------------------------------------- the cap --- */
+/*
+ * sceVideoOutSetFlipRate(handle, rate) is a vblank divider: 0 = a flip on every
+ * vblank, 1 = every 2nd, 2 = every 3rd, so the rate a title can present is
+ * refresh / (rate + 1). GoldHEN's force_30_fps passes 1 on a 60 Hz output to
+ * hold a title at 30 fps, which is where that arithmetic comes from. On a 120 Hz
+ * output the same call gives 120 / 60 / 40 / 30 fps for rate 0 / 1 / 2 / 3.
+ *
+ * The hook replaces the game's own rate with the divider the ini asks for.
+ * cap=0 (or no cap possible) passes the game's value through untouched and only
+ * logs what it asked for. A cap that does not divide the refresh is rounded
+ * DOWN to the next rate that does - a cap is "at most" - and the log line says
+ * what it really gives.
+ *
+ * How it is hooked: see "pointing the import" below. No code is patched.
+ */
+typedef int32_t (*vo_setfliprate_fn)(int32_t handle, int32_t rate);
+typedef int32_t (*vo_getflipstatus_fn)(int32_t handle, void *status);
+
+static int g_cap_want;      /* what the ini asked for, 0 = off               */
+static int g_cap_div = -1;  /* forced rate, -1 = pass the game's own value   */
+static int g_cap_gives;     /* fps that divider really gives on this display */
+static int g_hz_seen;       /* refresh the divisor was computed for          */
+
+static volatile int     g_fr_calls;
+static volatile int     g_fr_last = -1;
+static volatile int32_t g_vout_handle;   /* handle the game passed to SetFlipRate */
+
+/* The function the eboot's SetFlipRate import slot is pointed at. */
+static int32_t cap_setfliprate(int32_t handle, int32_t rate)
+{
+	int      pass = rate;
+	int      n;
+	uint64_t t = sceKernelGetProcessTime();
+
+	n = __atomic_fetch_add(&g_fr_calls, 1, __ATOMIC_RELAXED) + 1;
+	if (g_vout_handle == 0)
+		__atomic_store_n(&g_vout_handle, handle, __ATOMIC_RELEASE);
+	if (g_cap_div >= 0)
+		pass = g_cap_div;
+	if (n <= 12 || rate != g_fr_last) {
+		g_fr_last = rate;
+		hlog("fliprate: game asked %d (handle=%d) -> passed %d; cap=%d on %d Hz gives %d fps (divisor %d, t=%llu)",
+		     rate, handle, pass, g_cap_want, g_hz_seen, g_cap_gives, g_cap_div, (unsigned long long)t);
+	}
+	return ((vo_setfliprate_fn)g_fn_fliprate)(handle, pass);
+}
+
+/* -------------------------------------------------- pointing the import --- */
+/*
+ * Measured on CUSA03041 (GoldHEN 2.4b18, 21:13 and 21:16):
+ *
+ *  - An inline hook of sceVideoOutSetFlipRate (0x80045fde0) is a dead end. The
+ *    export is an ordinary function whose first 14 bytes are
+ *    55 48 89 e5 41 57 41 56 53 50 41 89 f6 e8 xx xx xx xx - a `call rel32`
+ *    inside the window a detour has to copy. The SDK detour copies those bytes
+ *    to a stub page 25 GB away, the relative call lands somewhere else and the
+ *    title dies on its first call (the log ended right after the hook ran).
+ *    Refusing a prologue that is not position-independent fixed the crash and
+ *    left the cap doing nothing: that call cannot be relocated from there at
+ *    all, so no inline hook of this export is possible.
+ *
+ *  - The export is not where the game calls from either: a hook on the
+ *    sceVideoOutSubmitFlip export (0x80045f8a0, relocatable prologue, hook
+ *    installed) never fired once while the game was presenting frames.
+ *
+ * What the game does use is its own import table: an 8-byte slot in the eboot's
+ * data that holds the address of the export. Writing the address of the hook
+ * function there is enough. No instruction is patched, nothing is relocated,
+ * the original is reached by its real address and the hook is a plain C call.
+ */
+static void    *g_slot[16];
+static uint64_t g_slot_orig[16];
+static int      g_slot_n;
+
+/*
+ * The eboot itself cannot be found by an ELF header: measured on CUSA03041, at
+ * the load address GoldHEN reports (0x400000) there is no 7f 45 4c 46 - the
+ * loader maps the title's segments and leaves the header out. So the segments
+ * come from the kernel: the module whose first segment starts at that address
+ * is the eboot, and sceKernelGetModuleInfo gives its segments and protection.
+ */
+static int import_point(uint64_t orig, uint64_t repl, const char *what)
+{
+	OrbisKernelModule     handles[256];
+	OrbisKernelModuleInfo mi;
+	size_t                count = 0, i;
+	uint32_t              s;
+	int                   n = 0;
+
+	if (sceKernelGetModuleList(handles, 256, &count) != 0)
+		count = 0;
+	if (count > 256)
+		count = 256;
+
+	for (i = 0; i < count; i++) {
+		memset(&mi, 0, sizeof(mi));
+		mi.size = sizeof(mi);
+		if (sceKernelGetModuleInfo(handles[i], &mi) != 0)
+			continue;
+		if ((uint64_t)mi.segmentInfo[0].address != g_base)
+			continue;
+		hlog("import %s: module '%s' base 0x%llx segments=%u", what, mi.name,
+		     (unsigned long long)g_base, (unsigned)mi.segmentCount);
+
+		for (s = 0; s < mi.segmentCount && s < 4; s++) {
+			uint64_t a, end;
+
+			if (mi.segmentInfo[s].prot & 0x4)
+				continue;              /* executable: never scanned */
+			a = ((uint64_t)mi.segmentInfo[s].address + 7) & ~7ULL;
+			end = (uint64_t)mi.segmentInfo[s].address + mi.segmentInfo[s].size;
+			for (; a + 8 <= end; a += 8) {
+				uintptr_t page;
+
+				if (*(const uint64_t *)a != orig)
+					continue;
+				page = (uintptr_t)a & ~(uintptr_t)0x3fff;
+				if (sceKernelMprotect((void *)page, 0x4000, VM_PROT_ALL) != 0) {
+					hlog("import %s: slot 0x%llx not writable - skipped", what,
+					     (unsigned long long)a);
+					continue;
+				}
+				if (g_slot_n < 16) {
+					g_slot[g_slot_n] = (void *)a;
+					g_slot_orig[g_slot_n] = orig;
+					g_slot_n++;
+				}
+				*(uint64_t *)a = repl;
+				n++;
+				hlog("import %s: slot 0x%llx -> hook %p", what, (unsigned long long)a,
+				     (void *)repl);
+			}
+		}
+		break;
+	}
+	if (n == 0)
+		hlog("import %s: no data slot in the eboot holds 0x%llx - nothing pointed", what,
+		     (unsigned long long)orig);
+	return n;
+}
+
+
+/*
+ * Presented frames, read where the game itself reads them: the flip counter of
+ * sceVideoOutGetFlipStatus. Only called when the game polls its flip status; if
+ * it never does there is simply no "flips:" line and GoldHEN's own on-screen
+ * counter is the reading. Nothing here changes anything the game asked for.
+ */
+typedef struct {
+	uint64_t num;
+	uint64_t ptime;
+	uint64_t stime;
+	int64_t  flipArg;
+	uint64_t reserved[2];
+	int32_t  numGpuFlipPending;
+	int32_t  numFlipPending;
+	int32_t  currentBuffer;
+	uint32_t reserved1;
+} VoFlipStatus;
+
+static int32_t cap_getflipstatus(int32_t handle, void *status)
+{
+	static uint64_t t0;
+	static uint64_t last;
+	static int      lines;
+	uint64_t        now, dt, dnum;
+	int32_t         r = ((vo_getflipstatus_fn)g_fn_flipstatus)(handle, status);
+
+	if (r != 0 || g_cap_div < 0 || lines >= 90)
+		return r;
+	now = sceKernelGetProcessTime();
+	dnum = ((const VoFlipStatus *)status)->num - last;
+	last = ((const VoFlipStatus *)status)->num;
+	if (t0 == 0) {
+		t0 = now;
+		return r;
+	}
+	dt = now - t0;
+	if (dt < 2000000ULL)
+		return r;
+	if (dnum > 0 || lines == 0)
+		hlog("flips: %llu in %u.%03u s = %llu fps (cap=%d, divisor %d)", (unsigned long long)dnum,
+		     (unsigned)(dt / 1000000ULL), (unsigned)((dt % 1000000ULL) / 1000ULL),
+		     (unsigned long long)(dnum * 1000000ULL / dt), g_cap_want, g_cap_div);
+	lines++;
+	t0 = now;
+	return r;
+}
+
+static void cap_install(const HzCfg *cfg)
+{
+	AvsMode cur;
+	int     hz = 0, k;
+
+	g_cap_want = cfg->cap;
+	if (g_fn_fliprate == NULL) {
+		hlog("cap: sceVideoOutSetFlipRate not resolved - no cap in this title");
+		return;
+	}
+	if (read_cur(&cur) == 0)
+		hz = avs_hz_from_code(cur.refresh_rate);
+	g_hz_seen = hz;
+	if (g_cap_want > 0 && hz > 0) {
+		k = (hz + g_cap_want - 1) / g_cap_want;   /* vblanks per presented frame */
+		if (k < 1)
+			k = 1;
+		g_cap_gives = hz / k;
+		g_cap_div = (k - 1 <= 8) ? k - 1 : -1;
+	}
+	hlog("cap: want=%d display=%dHz -> divisor=%d gives=%d fps", g_cap_want, hz, g_cap_div, g_cap_gives);
+
+	if (import_point((uint64_t)g_fn_fliprate, (uint64_t)cap_setfliprate, "setfliprate") == 0) {
+		hlog("cap: the SetFlipRate import of this title was not found - no cap");
+		return;
+	}
+	if (g_cap_div >= 0 && g_fn_flipstatus != NULL)
+		(void)import_point((uint64_t)g_fn_flipstatus, (uint64_t)cap_getflipstatus,
+				   "getflipstatus");
+}
+
+/* The prx is about to be unloaded: the eboot must not keep calling the hook. */
+static void cap_remove(void)
+{
+	int i;
+
+	for (i = 0; i < g_slot_n; i++)
+		*(uint64_t *)g_slot[i] = g_slot_orig[i];
+	if (g_slot_n > 0)
+		hlog("cap: %d import slot(s) restored", g_slot_n);
+	g_slot_n = 0;
+}
+
+
+/* --------------------------------------------------------------- exports --- */
+
+static int is_cusa_title(const char *t)
+{
+	int i;
+
+	/* titleid is a 16-byte field: check the terminator at 9, never strlen. */
+	if (t == NULL || strncmp(t, "CUSA", 4) != 0 || t[9] != 0)
+		return 0;
+	for (i = 4; i < 9; i++) {
+		if (t[i] < '0' || t[i] > '9')
+			return 0;
+	}
+	return 1;
+}
+
+int32_t attr_public __attribute__((force_align_arg_pointer))
+plugin_load(int32_t argc, const char *argv[])
+{
+	struct proc_info pi;
+	HzCfg            cfg;
+	char             name[41];
+	char             ver[7];
+	int              pi_rc;
+	uint32_t         sdk;
+
+	(void)argc;
+	(void)argv;
+
+	sdk = sys_sdk_version();
+	memset(&pi, 0, sizeof(pi));
+	pi_rc = sys_sdk_proc_info(&pi);
+	if (pi_rc != 0 || pi.titleid[0] == 0) {
+		hlog("inert: GoldHEN proc_info failed (rc=%d) - nothing done", pi_rc);
+		return 0;
+	}
+	/* the name/version fields are fixed-size and may not be terminated */
+	memcpy(name, pi.name, sizeof(name) - 1);
+	name[sizeof(name) - 1] = 0;
+	memcpy(ver, pi.version, sizeof(ver) - 1);
+	ver[sizeof(ver) - 1] = 0;
+
+	if (!is_cusa_title(pi.titleid) || strstr(name, "SceShell") != NULL ||
+	    strstr(name, "RemotePlay") != NULL || strstr(name, "SceSys") != NULL) {
+		hlog("inert: process '%s' (title '%.15s') is not a game - nothing done", name, pi.titleid);
+		return 0;
+	}
+
+	memcpy(g_title, pi.titleid, sizeof(g_title) - 1);
+	g_base = pi.base_address;
+	snprintf(g_log_path, sizeof(g_log_path), HZ_LOG_DIR "/hz120-%s.log", g_title);
+	sceKernelMkdir(HZ_LOG_DIR, 0777);
+	g_log_fd = sceKernelOpen(g_log_path, 0x209 /*O_WRONLY|O_CREAT|O_APPEND*/, 0666);
+
+	hlog("plugin_load v3 (hz120 + 15s keep + fliprate cap) title=%s name=%s appver=%s goldhen_sdk=0x%08x",
+	     g_title, name, ver, (unsigned)sdk);
+
+	read_title_cfg(&cfg);
+	resolve_calls();
+	log_state();
+
+	/* a mode left switched by an earlier session goes back before anything new */
+	recover_from_marker();
+
+	if (cfg.hz120)
+		switch_to_120(&cfg);
+	else
+		hlog("hz120=0 - the output mode is left alone");
+
+	/* the cap is computed from the mode the console ends up in, not the one we
+	 * asked for: after a refused or reverted switch the divisor must still match
+	 * the refresh that is really on screen */
+	cap_install(&cfg);
+
+	if (g_switched)
+		hlog("plugin_load done: 120 Hz is on, cap=%d -> %d fps", g_cap_want, g_cap_gives);
+	else
+		hlog("plugin_load done: output mode unchanged, cap=%d -> %d fps", g_cap_want, g_cap_gives);
+	return 0;
+}
+
+int32_t attr_public __attribute__((force_align_arg_pointer))
+plugin_unload(int32_t argc, const char *argv[])
+{
+	(void)argc;
+	(void)argv;
+
+	hlog("plugin_unload: title is exiting");
+	revert_on_unload();
+	cap_remove();
+	hlog("plugin_unload done (switched=%d, fliprate calls=%d)", g_switched, g_fr_calls);
+	if (g_log_fd >= 0) {
+		sceKernelClose(g_log_fd);
+		g_log_fd = -1;
+	}
+	return 0;
+}
+
+/* The prx entry points (crt/crtprx.c calls these from _init/_fini). All the work
+ * is in plugin_load, which GoldHEN calls with the plugin's arguments. */
+int32_t attr_module_hidden module_start(int64_t argc, const void *args)
+{
+	(void)argc;
+	(void)args;
+	return 0;
+}
+
+int32_t attr_module_hidden module_stop(int64_t argc, const void *args)
+{
+	(void)argc;
+	(void)args;
+	return 0;
+}
+
+

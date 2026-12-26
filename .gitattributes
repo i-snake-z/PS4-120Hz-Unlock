@@ -1,0 +1,9 @@
+# font.c and padart.c are generated tables compared byte for byte
+# (tools/mkfont.py rewrites font.c in place), so git must never touch their
+# line endings, whatever core.autocrlf says on the machine that cloned this.
+app/hz120cfg/src/font.c    -text
+app/hz120cfg/src/padart.c  -text
+
+# assets
+*.png  binary
+*.jpg  binary

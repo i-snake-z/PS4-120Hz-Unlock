@@ -1,0 +1,267 @@
+# PS4 1080p120 - per-game 120 Hz output + 40 fps cap
+
+A **GoldHEN plugin + settings app** that make a retail **PS4** (Pro, Slim or
+base) output **1920x1080 @ 120 Hz** for the games you pick, with an optional,
+rock-steady **40 fps cap**.
+
+**Tested on a PS4 Pro** - FW 11.00, GoldHEN 2.4b18, a 1080p120 monitor - with **Red
+Dead Redemption 2** (`CUSA03041`, with GoldHEN's *Unlock FPS* patch) and
+**Bloodborne** (with the 60 fps patch; the 40 fps cap then pulls it down to 40).
+It should work on a **base / Slim retail PS4** just the same - 120 Hz output comes
+from the firmware, not from Pro hardware (VCFG reports 1080p120 running on a PS4
+Slim); it is simply not tested on one here.
+
+- **`plugin/hz120.prx`** - the plugin. GoldHEN loads it into the games named in
+  `/data/GoldHEN/plugins.ini`, and into nothing else. It is the only thing that
+  touches the display: at game start it asks for 1080p120 and, if you want, holds
+  the frame rate to 40 fps.
+- **`app/hz120cfg` - "PS4 120Hz Unlock"** - the settings app. It lists your games
+  as cards: **X** turns 120 Hz on/off for the selected game, **L1/R1** toggles the
+  40 fps cap. All it does in the background is write two text files
+  (`/data/hz120/<TITLE_ID>.ini` and the title's line in
+  `/data/GoldHEN/plugins.ini`); it never changes the display itself.
+
+**Both jobs are one plugin.** The 120 Hz switch *and* the 40 fps cap live in
+`hz120.prx` (the cap is the `cap=` key of the title's ini). It is **not** a
+GoldHEN built-in and there is no second plugin to install. The cap works by
+pointing the game's own import of `sceVideoOutSetFlipRate` - the display's vblank
+divider - at a small hook, which is the same call GoldHEN's `force_30_fps.prx`
+uses to hold a title at 30 fps. Use one or the other for a game, not both.
+
+---
+
+## Why 40 fps at 120 Hz instead of 30 fps at 60 Hz (or 60 fps at 60 Hz)
+
+|                            | 30 fps on 60 Hz | 40 fps on 120 Hz | 60 fps on 60 Hz |
+|----------------------------|-----------------|------------------|-----------------|
+| frames per second          | 30              | **40**           | 60              |
+| time per game frame        | 33.3 ms         | **25 ms**        | 16.7 ms         |
+| screen refreshes per frame | 2               | 3                | 1               |
+| screen refresh interval    | 16.7 ms         | 8.3 ms           | 16.7 ms         |
+| frame cadence              | even            | even - 120 / 40 = exactly 3 | even |
+
+How to read it: **time per game frame** is how long one drawn frame stays on
+screen - a new frame every 33.3 ms at 30 fps, every 25 ms at 40 fps, every 16.7 ms
+at 60 fps. **Screen refresh interval** is something else: it is how often the TV
+itself redraws the picture, whether or not the game has a new frame - 1/60 s =
+16.7 ms on a 60 Hz output, 1/120 s = 8.3 ms on a 120 Hz output. So at 40 fps on
+120 Hz each game frame is held for 3 screen redraws of 8.3 ms (3 × 8.3 = 25 ms);
+at 30 fps on 60 Hz for 2 redraws of 16.7 ms (2 × 16.7 = 33.3 ms); at 60 fps on
+60 Hz for exactly 1 (16.7 ms).
+
+What that buys you in a game:
+
+- **33 % more frames than 30 fps - and exactly halfway to 60.** 40 fps is 67 % of
+  60 fps where 30 fps is 50 %. Look at the frame times: 25 ms sits dead centre
+  between 33.3 ms (30 fps) and 16.7 ms (60 fps), 8.3 ms from either. That is why
+  40 fps on 120 Hz feels much closer to 60 than to 30.
+- **Cheaper than 60 fps.** Every frame gets 50 % more time to render than at
+  60 fps (25 ms vs 16.7 ms) - 33 % fewer frames per second to draw. For a console
+  in a heavy title that is the difference between "holds 60" and "does not".
+- **Up to 8.3 ms less input lag than 30 fps.** A frame lasts 25 ms instead of
+  33.3 ms, so the picture follows your input that much sooner.
+- **Still perfectly even pacing.** 40 divides 120 exactly (every frame is shown
+  for 3 refreshes), so there is no judder and no uneven cadence - the evenness of
+  60 on 60, not the coarse steps of some in-between mode. That is what makes 40
+  the sweet spot on a 120 Hz output: 45 or 50 fps would not divide.
+- **The screen redraws twice as often.** A 120 Hz output refreshes every 8.3 ms
+  instead of 16.7 ms, so a finished frame reaches the screen sooner, and many
+  120 Hz TVs have a lower input-lag figure in their 1080p120 mode than at 60 Hz.
+
+The cap is the display's own vblank divider (`sceVideoOutSetFlipRate`): 40 fps on
+120 Hz means "every 3rd vblank", and no game code is modified.
+
+**The one catch:** the cap can only hold a game to 40 fps if the game can render
+faster than 30 in the first place. That is why every tested title uses a patch
+first - GoldHEN's *Unlock FPS* for RDR2, or the 60 fps patch for Bloodborne (the
+cap then overrides the 60 it asks for and keeps it at 40).
+
+---
+
+## Screenshots
+
+**PS4 120Hz Unlock** - Bloodborne and Red Dead Redemption 2 with **120 HZ ON THIS
+TV** and **CAP AT 40 ON**. The header chip reads `1920X1080 @ 60 HZ` because the
+dashboard is at 60 Hz: the app only edits the ini files, it never changes the
+display itself.
+
+![PS4 120Hz Unlock](docs/img/app.jpg)
+
+**Bloodborne, 60 fps patch + `cap=40`** - GoldHEN's overlay (bottom left) reads
+**FPS 39.94**, and the monitor's own Information page reads **120 Hz** /
+**1920x1080 / 120 Hz**:
+
+![Bloodborne at 40 fps on a 1920x1080 / 120 Hz output](docs/img/bloodborne-120hz.jpg)
+
+---
+
+## What you need
+
+- **a retail PS4** - PS4 Pro (what it was tested on: FW 11.00, GoldHEN 2.4b18),
+  base or Slim (same firmware, same mechanism - just not tested here) - with
+  **GoldHEN**
+- a **TV / monitor that accepts 1080p120** on the HDMI input you use (switch that
+  input to "Enhanced HDMI" / "HDMI 2.0" in the TV menu if it has such a setting)
+- two files - `plugin/build/hz120.prx` and
+  `app/hz120cfg/IV0000-HZCF00001_00-HZ120CFG00000000.pkg` - from the
+  [Releases](../../releases) page, or built yourself (see [Build](#build))
+
+---
+
+## Install
+
+### 1. Put the plugin in `/data/GoldHEN/plugins/`
+
+`hz120.prx` has to sit in the folder GoldHEN loads plugins from:
+`/data/GoldHEN/plugins/hz120.prx`. Copy it there from the PC - FileZilla, PS4
+Xplorer, or curl against GoldHEN's FTP server (port 2121, anonymous):
+
+```powershell
+curl.exe --ftp-method nocwd -T plugin\build\hz120.prx `
+    ftp://<console-ip>:2121/data/GoldHEN/plugins/
+```
+
+GoldHEN's FTP server serves one client at a time and stops answering after a
+session: toggle it off/on in GoldHEN's settings before you retry.
+
+### 2. Install the app
+
+Copy `IV0000-HZCF00001_00-HZ120CFG00000000.pkg` to the console (a USB stick, or
+`/data/pkg/` over FTP) and install it with **Settings -> Package Installer**. A
+**PS4 120Hz Unlock** tile appears on the home screen.
+
+### 3. Enable your games
+
+Open **PS4 120Hz Unlock**. The grid lists the games installed on the console
+(homebrew is left out). Move with the d-pad, press **X** on a game to turn 120 Hz
+on for it, **L1/R1** to turn the 40 fps cap on/off, **O** to exit.
+
+That is the whole setup: the app writes `/data/hz120/<TITLE_ID>.ini` and the
+title's line in `/data/GoldHEN/plugins.ini`. The top bar shows `PLUGIN OK` when
+`/data/GoldHEN/plugins/hz120.prx` is in place - `PLUGIN MISSING` in red means
+step 1 has not been done.
+
+### 4. Start the game
+
+GoldHEN reads `plugins.ini` at every game launch, so nothing has to be restarted.
+Only the games you enabled get the plugin; everything else is untouched. The
+plugin switches the display to 1920x1080 @ 120 Hz, reads the mode back, and the
+40 fps cap (if on) follows the refresh.
+
+### Controls
+
+| Button  | Does                                          |
+|---------|-----------------------------------------------|
+| X       | 120 Hz on/off for the selected game           |
+| L1 / R1 | 40 fps cap on/off                             |
+| d-pad   | move the cursor between games                 |
+| O       | exit                                          |
+
+---
+
+## Safety
+
+- **Nothing permanent.** The video mode a game asks for belongs to that process
+  and is gone when the game closes. The plugin never writes the console's flash,
+  NAND or registry, so at worst a bad experiment costs a reboot.
+- **15 s countdown.** A mode the plugin has not seen before has to be kept: if no
+  `keep-<TITLE>` file appears within 15 s it switches back to the previous mode
+  by itself. The app stores your TV's EDID fingerprint as `trust=`, so on your
+  own TV there is no countdown to answer; on another TV the 15 s rule applies.
+- **Black screen?** It reverts after 15 s. If it does not, close the game
+  (PS button -> Close Application).
+- **Cap problems** (a crash at start, wrong frame rate)? Remove the `cap=` line
+  from `/data/hz120/<TITLE_ID>.ini`, or switch the game off in the app.
+- Full rules and failure modes: [docs/safety.md](docs/safety.md).
+
+---
+
+## The config file
+
+```
+/data/hz120/<TITLE_ID>.ini
+
+hz120=1           force 1920x1080 @ 120 Hz output for this title (0/1)
+cap=40            hold this title to 40 fps (0 = off; 20..120 accepted, the app
+                  only offers 40)
+trust=0x71cc4d27  EDID fingerprint of the TV it was enabled on (app-written)
+```
+
+`#` or `;` starts a comment, unknown keys are ignored.
+
+---
+
+## Build
+
+Needs LLVM 18, the
+[OpenOrbis PS4 Toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain)
+v0.5.4, GNU make, Git and a checkout of the
+[GoldHEN plugin SDK](https://github.com/GoldHEN/GoldHEN_Plugins_SDK) -
+[docs/build.md](docs/build.md) walks through the setup.
+
+```powershell
+.\build.ps1                # plugin + settings app (+ .pkg)
+.\build.ps1 -Target plugin # just hz120.prx
+.\build.ps1 -Target cfg    # just the settings app + .pkg
+```
+
+---
+
+## Tools (PC side, Python 3 stdlib only)
+
+| Tool | What it does |
+|---|---|
+| `tools/deploy.py` | copies `hz120.prx` to the console over FTP, edits `plugins.ini`, writes `<TITLE_ID>.ini` - sets up one game without the app |
+| `tools/klogrec.py` | records the console's klog (TCP 3232) |
+| `tools/pkgcheck.py` | checks a `.pkg`, hashes the eboot, verifies the console's copy over FTP |
+| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..3.png` |
+| `tools/mkfont.py` | regenerates the app's bitmap font |
+
+---
+
+## More docs
+
+- [docs/solution.md](docs/solution.md) - how it works: why a game process can ask
+  for a mode the shell does not offer, the patch design, the step list
+- [docs/safety.md](docs/safety.md) - blast radius, prohibitions, the countdown
+  contract
+- [docs/build.md](docs/build.md) - toolchain setup, build, console install, klog
+  and FTP details
+- [docs/ui.md](docs/ui.md) - the app's design: cards, header chips, colours
+
+---
+
+## Credits
+
+The 1080p120 path comes from **[VCFG](https://github.com/vcfg-labs/vcfg)** by
+[Melnikoff07](https://github.com/Melnikoff07) - a stock PS4 asking the display for
+1920x1080 @ 120 Hz from inside a game process, which arrived there in
+[v2.38-beta2](https://github.com/vcfg-labs/vcfg/releases/tag/v2.38-beta2). That is
+the reference the mode switch in `hz120.prx` is built on.
+
+The rest of this repo is its own work, written and measured on the console: the
+40 fps cap and the import-slot hook that installs it (the same call GoldHEN's
+`force_30_fps.prx` uses to hold a title at 30 fps), the keep/revert contract, the
+per-title ini and the "PS4 120Hz Unlock" settings app. What is left of the
+approaches that did not work is in
+[docs/solution.md](docs/solution.md#how-it-is-hooked-and-how-it-is-not).
+
+Built with the [GoldHEN plugin SDK](https://github.com/GoldHEN/GoldHEN_Plugins_SDK)
+and the [OpenOrbis PS4 Toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain).
+
+---
+
+## Legal
+
+Homebrew for **your own** console. Not affiliated with, endorsed by, or
+authorised by Sony Interactive Entertainment; "PlayStation", "PS4" and "GoldHEN"
+are the property of their respective owners. Nothing in this repo contains or
+distributes Sony code, keys, firmware or game files.
+
+A plugin that changes the output mode can leave a game with a black picture or
+crash it; read [docs/safety.md](docs/safety.md) before enabling anything. Use at
+your own risk - no warranty of any kind.
+
+Code is under the [MIT licence](LICENSE).
+
+

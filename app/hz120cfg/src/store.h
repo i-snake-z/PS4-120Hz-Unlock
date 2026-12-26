@@ -1,0 +1,36 @@
+#pragma once
+
+#include <stdint.h>
+
+/*
+ * The data side of the app: which titles exist, what their ini says, and the
+ * two files an enable/disable writes (<TID>.ini and the [<TID>] line in
+ * /data/GoldHEN/plugins.ini). The parsing of the ini is shared with the plugin
+ * (common/hzcfg.h), so both always mean the same thing by a key.
+ */
+
+#define STORE_MAX_TITLES 64
+#define STORE_NAME_LEN   44
+
+typedef struct {
+	char     tid[10];
+	char     name[STORE_NAME_LEN];
+	int      hz120;        /* from <TID>.ini, 0 when the file is absent */
+	int      cap;          /* from <TID>.ini, 0 = off                  */
+	uint32_t trust;        /* from <TID>.ini, the display it was enabled on */
+	int      ini_found;
+	int      in_plugins;   /* plugins.ini lists the prx under [<TID>] */
+} Title;
+
+/* Games installed on the console (plus any title that already has an ini or a
+ * plugins.ini line), sorted by title id. Homebrew packages are left out unless
+ * set up already - see STORE_HIDE_HOMEBREW in config.h. Returns the count, -1
+ * if nothing could be read at all. */
+int store_load(Title *list, int max);
+
+/* Write the title's ini and add/remove its plugins.ini line. `edid` goes in as
+ * trust= (0 = leave it out). Returns 0 on success, -1 on a write error. */
+int store_apply(const Title *t, uint32_t edid);
+
+/* Is /data/GoldHEN/plugins/hz120.prx there? */
+int store_prx_present(void);

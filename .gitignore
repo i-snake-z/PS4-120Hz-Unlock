@@ -1,0 +1,27 @@
+# --- Python ---
+__pycache__/
+*.pyc
+
+# --- plugin build output ---
+plugin/build/
+
+# --- hz120cfg (settings app) build outputs ---
+app/hz120cfg/build/
+app/hz120cfg/eboot.bin
+app/hz120cfg/pkg.gp4
+app/hz120cfg/*.pkg
+app/hz120cfg/sce_sys/param.sfo
+app/hz120cfg/sce_sys/icon0.png
+app/hz120cfg/sce_sys/about/
+app/hz120cfg/sce_module/
+
+# --- telemetry ---
+logs/
+*.jsonl
+
+# --- runtime capture (klogrec.py, deploy.py, redirected console output) ---
+klog*.txt
+klogrec*.log
+watch_*.log
+*.out
+*.err
