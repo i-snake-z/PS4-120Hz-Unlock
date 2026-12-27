@@ -128,7 +128,7 @@ display itself.
 
 ## What you need
 
-- **a retail PS4** - PS4 Pro (what it was tested on: FW 11.00, GoldHEN 2.4b18),
+- **a retail PS4** - PS4 Pro (what it was tested on: FW 11.00, GoldHEN 2.4b18 with video output set to 1080p),
   base or Slim (same firmware, same mechanism - just not tested here) - with
   **GoldHEN**
 - a **TV / monitor that accepts 1080p120** on the HDMI input you use (switch that
@@ -265,11 +265,11 @@ v0.5.4, GNU make, Git and a checkout of the
 
 ## Tested games
 
-| Game | Title ID | App setting | Needs first | Result |
-|---|---|---|---|---|
-| **Red Dead Redemption 2** | `CUSA03041` | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
-| **Bloodborne** | `CUSA03173` | 120 HZ ON, **CAP 40 FPS** | GoldHEN's 60 fps patch | locked at 40 fps on a 120 Hz output |
-| **Cuphead** | `CUSA20499` | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| Game | Title ID | Hardware tested on | App setting | Needs first | Result |
+|---|---|---|---|---|---|
+| **Red Dead Redemption 2** | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
+| **Bloodborne** | `CUSA03173` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
+| **Cuphead** | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 
 More games welcome - send the name, its title ID (on the card in the app) and what
 you picked.
