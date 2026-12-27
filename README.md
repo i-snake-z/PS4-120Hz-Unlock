@@ -51,7 +51,8 @@ output holds exactly, so the frame pacing is the display's own:
 120: each rendered frame is shown for 2 refreshes, so the game loop settles at
 its intended 60 frames per second while the HDMI link never leaves 1080p120. A
 title that already locks itself to 60 loses nothing - it gets a perfectly even
-cadence.
+cadence. A title whose logic steps a fixed 1/60 s per frame is the case for it:
+at 120 fps it runs at double speed, so it wants `cap=60` or 120 Hz off.
 
 **What a cap cannot do:** it throttles *presentation*. A title that renders
 without waiting on its flips is not slowed down by it, and a title that reads the
@@ -248,6 +249,8 @@ v0.5.4, GNU make, Git and a checkout of the
 | `tools/pkgcheck.py` | checks a `.pkg`, hashes the eboot, verifies the console's copy over FTP |
 | `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..3.png` |
 | `tools/mkfont.py` | regenerates the app's bitmap font |
+| `tools/dt_sites.py` | scans an eboot dump (written by the plugin's `/data/hz120/dump` marker) for the `1/60` and `60.0` immediates -> a site list |
+| `tools/mkpatch.py` | turns such a site list into a GoldHEN game-patch XML (`/data/GoldHEN/patches/xml/<TITLE_ID>.xml`) |
 
 ---
 
@@ -263,6 +266,14 @@ v0.5.4, GNU make, Git and a checkout of the
 
 ---
 
+## Per-game settings
+
+[games/](games/README.md) holds one folder per title tested: the `.ini` that
+worked on it, ready to copy to `/data/hz120/`, and any GoldHEN patch that
+belongs with it in `/data/GoldHEN/patches/xml/`.
+
+---
+
 ## Tested games
 
 | Game | Title ID | Hardware tested on | App setting | Needs first | Result |
@@ -272,7 +283,8 @@ v0.5.4, GNU make, Git and a checkout of the
 | **Cuphead** | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 
 More games welcome - send the name, its title ID (on the card in the app) and what
-you picked.
+you picked. The files for each of these rows, ready to copy to the console, are
+in [games/](games/README.md).
 
 ---
 

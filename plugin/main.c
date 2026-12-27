@@ -946,6 +946,152 @@ static int import_point(uint64_t orig, uint64_t repl, const char *what)
 	return n;
 }
 
+/* ------------------------------------------------------------- eboot dump --- */
+/*
+ * A retail eboot cannot be read off the console: app.pkg holds it inside an
+ * encrypted image, so the pkg over FTP is no use. The plugin runs inside the
+ * title's process, where the eboot is mapped and decrypted, so one marker file
+ * is enough to get a copy out:
+ *
+ *     /data/hz120/dump      present -> the next title that loads the plugin
+ *                           writes /data/hz120/eboot-<TITLE>.bin and removes
+ *                           the marker, so it happens once
+ *
+ * The file is the image as the kernel mapped it: file offset X is virtual
+ * address (segment 0 address + X) and the gaps between segments stay zero, so a
+ * disassembler works at the load addresses with no base adjustment. Nothing is
+ * written without the marker.
+ */
+/*
+ * The calls that pace a title: the GPU flip that ends a frame and the clocks a
+ * loop can time itself with. A dump reports where the eboot keeps their
+ * addresses (its import slots), because that slot address is what the code
+ * reads - the only way to find the frame loop in a dump without symbols.
+ * Reported only when a dump happens, so a normal log stays as it is.
+ */
+static const struct { const char *lib; const char *name; }
+g_dump_probe[] = {
+	{ "libSceGnmDriver.sprx", "sceGnmSubmitAndFlipCommandBuffers" },
+	{ "libSceGnmDriver.sprx", "sceGnmSubmitCommandBuffers" },
+	{ "libSceGnmDriver.sprx", "sceGnmSubmitDone" },
+	{ "libSceVideoOut.sprx",  "sceVideoOutSubmitEopFlip" },
+	{ "libSceVideoOut.sprx",  "sceVideoOutSubmitFlip" },
+	{ "libSceVideoOut.sprx",  "sceVideoOutGetFlipStatus" },
+	{ "libkernel.sprx",       "sceKernelUsleep" },
+	{ "libkernel.sprx",       "sceKernelGetProcessTime" },
+	{ "libSceRtc.sprx",       "sceRtcGetCurrentTick" },
+};
+
+static void dump_probe_slots(const char *lib, const char *name)
+{
+	OrbisKernelModuleInfo mi;
+	void                 *fn = NULL;
+	uint32_t              s;
+	uint64_t              first = 0;
+	int                   m, n = 0;
+
+	m = mod_open(lib, name);
+	if (!sym(m, name, &fn)) {
+		hlog("dump: probe %s!%s not resolvable", lib, name);
+		return;
+	}
+	if (eboot_info(&mi)) {
+		for (s = 0; s < mi.segmentCount && s < 4; s++) {
+			uint64_t a, end;
+
+			if (mi.segmentInfo[s].prot & 0x4)
+				continue;              /* executable: slots are data */
+			a = ((uint64_t)mi.segmentInfo[s].address + 7) & ~7ULL;
+			end = (uint64_t)mi.segmentInfo[s].address + mi.segmentInfo[s].size;
+			for (; a + 8 <= end; a += 8) {
+				if (*(const volatile uint64_t *)a != (uint64_t)fn)
+					continue;
+				if (n++ == 0)
+					first = a;
+			}
+		}
+	}
+	hlog("dump: probe %s!%s fn=0x%llx slots=%d first=0x%llx", lib, name,
+	     (unsigned long long)(uint64_t)fn, n, (unsigned long long)first);
+}
+
+static void dump_eboot_if_asked(void)
+{
+	enum { DUMP_CHUNK = 0x10000 };
+	OrbisKernelModuleInfo mi;
+	char                  path[64];
+	uint32_t              s;
+	uint64_t              base, end = 0, total = 0;
+	unsigned              want = 0, done = 0;
+	int                   fd, i;
+
+	if (!file_exists(HZ_LOG_DIR "/dump"))
+		return;
+	if (!eboot_info(&mi) || mi.segmentCount == 0) {
+		hlog("dump: eboot module not found - nothing written");
+		return;
+	}
+	base = (uint64_t)mi.segmentInfo[0].address;
+	for (s = 0; s < mi.segmentCount && s < 4; s++) {
+		uint64_t e = (uint64_t)mi.segmentInfo[s].address + mi.segmentInfo[s].size;
+
+		if (e > end)
+			end = e;
+	}
+	for (i = 0; i < (int)(sizeof(g_dump_probe) / sizeof(g_dump_probe[0])); i++)
+		dump_probe_slots(g_dump_probe[i].lib, g_dump_probe[i].name);
+	snprintf(path, sizeof(path), HZ_LOG_DIR "/eboot-%s.bin", g_title);
+	fd = sceKernelOpen(path, 0x601 /*O_WRONLY|O_CREAT|O_TRUNC*/, 0666);
+	if (fd < 0) {
+		hlog("dump: %s cannot be created - nothing written", path);
+		return;
+	}
+	for (s = 0; s < mi.segmentCount && s < 4; s++) {
+		uint64_t a = (uint64_t)mi.segmentInfo[s].address;
+		uint64_t left = mi.segmentInfo[s].size;
+		unsigned prot = (unsigned)mi.segmentInfo[s].prot;
+
+		hlog("dump: segment %u at 0x%llx size %llu prot 0x%x", (unsigned)s,
+		     (unsigned long long)a, (unsigned long long)left, prot);
+		if (left == 0)
+			continue;
+		want++;
+		if (prot == 0) {
+			/* PROT_NONE: a read would fault, the region stays zero */
+			hlog("dump: segment %u is not readable - left as zero", (unsigned)s);
+			continue;
+		}
+		if (sceKernelLseek(fd, (off_t)(a - base), 0) != (off_t)(a - base)) {
+			hlog("dump: seek to 0x%llx failed - stopping", (unsigned long long)(a - base));
+			break;
+		}
+		while (left > 0) {
+			size_t n = left > DUMP_CHUNK ? DUMP_CHUNK : (size_t)left;
+			size_t w = sceKernelWrite(fd, (const void *)(uintptr_t)a, n);
+
+			if (w != n) {
+				hlog("dump: write failed at 0x%llx (%zu of %zu) - stopping",
+				     (unsigned long long)a, w, n);
+				left = 0;
+				break;
+			}
+			a += (uint64_t)n;
+			total += (uint64_t)n;
+			left -= (uint64_t)n;
+		}
+		done++;
+	}
+	sceKernelClose(fd);
+	if (done != 0 && done == want) {
+		hlog("dump: %s written, %llu bytes (image 0x%llx at 0x%llx)", path,
+		     (unsigned long long)total, (unsigned long long)(end - base),
+		     (unsigned long long)base);
+		(void)sceKernelUnlink(HZ_LOG_DIR "/dump");
+	} else {
+		hlog("dump: incomplete (%u of %u segments) - marker kept", done, want);
+	}
+}
+
 
 /* ------------------------------------------- who else asks for a mode? --- */
 /*
@@ -1213,7 +1359,6 @@ static int64_t guard_vout_setany(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 	return r;
 }
 
-
 /*
  * The title's own ChangeOutputMode3, taken at its import slot while 120 Hz is
  * held. Any rate but 120 is rewritten to the 120 Hz mode built from the request
@@ -1349,7 +1494,6 @@ static void cap_remove(void)
 	g_slot_n = 0;
 }
 
-
 /* --------------------------------------------------------------- exports --- */
 
 static int is_cusa_title(const char *t)
@@ -1410,6 +1554,7 @@ plugin_load(int32_t argc, const char *argv[])
 	     g_title, name, ver, (unsigned)sdk);
 
 	read_title_cfg(&cfg);
+	dump_eboot_if_asked();   /* no-op unless /data/hz120/dump exists */
 	resolve_calls();
 	log_state();
 
@@ -1481,5 +1626,4 @@ int32_t attr_module_hidden module_stop(int64_t argc, const void *args)
 	(void)args;
 	return 0;
 }
-
 

@@ -210,6 +210,16 @@ divider the ini asks for. The plugin also tries to point a hook at
 not import it, so the reading is the overlay's; in titles that do poll it the
 log gets `flips: N in 2.000 s = X fps` lines.
 
+A title that steps its logic by a fixed 1/60 s per presented frame cannot be
+helped by a setting: at 120 fps it runs at double speed, so the answer is
+`cap=60` on a 120 Hz output - the display never leaves 1080p120 and the game
+runs at the 60 it was written for. Changing what a title does at 120 fps is its
+own business, not the plugin's: the plugin chooses the display mode and the
+vblank divider and does not write game code. A per-title eboot patch belongs in
+GoldHEN's game-patch list - `/data/GoldHEN/patches/xml/<TITLEID>.xml`, a byte
+patch list keyed on `AppVer` / `AppElf`, the format of the
+[PS-Game-Patch](https://github.com/illusionyy/ps-game-patch) collection.
+
 ## Reference
 
 The 120 Hz request path - the mode descriptor and the

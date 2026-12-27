@@ -1,0 +1,42 @@
+# Per-game settings
+
+One folder per title tested with this plugin: the settings that were measured
+to work on it, plus any patch file written for it (as a GoldHEN game patch).
+Nothing in here is loaded automatically - it is the copy-to-the-console recipe
+for each game, and the place to add the next title.
+
+| Folder | Game | Title ID | `.ini` (this plugin) | `.xml` (GoldHEN patch) | Result |
+|---|---|---|---|---|---|
+| [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 | `CUSA03041` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
+| [`CUSA03173/`](CUSA03173/) | Bloodborne | `CUSA03173` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
+| [`CUSA20499/`](CUSA20499/) | Cuphead | `CUSA20499` | `hz120=1 cap=120` | - | 120 fps, no patch |
+
+## Using one
+
+The short way is the app: **X** switches 120 Hz on for the title, **R1/L1** step
+the cap - those two writes are all an `.ini` here contains.
+
+By hand, over FTP:
+
+1. `<TITLE_ID>.ini` -> `/data/hz120/<TITLE_ID>.ini`
+2. `<TITLE_ID>.xml` (only where a folder has one) -> `/data/GoldHEN/patches/xml/<TITLE_ID>.xml`,
+   then enable that patch for the title in GoldHEN's Cheat Manager.
+
+The `.ini` files here are what the app writes, minus the `trust=` line: that one
+is the EDID fingerprint of the display the title was enabled on, so only the app
+can stamp it, on your own screen. **A copied `.ini` needs that line to stick**:
+with no `trust=` (or one from another TV) the plugin still switches, but gives
+the new mode 15 s to be confirmed by a `/data/hz120/keep-<TITLE_ID>` file and
+puts the old mode back if nothing creates it. So after copying a file, open the
+app on that card and press **X** twice - off and on again - and it rewrites the
+`.ini` with your display's `trust=`. `#` comment lines are allowed, and a key the
+plugin does not know is ignored.
+
+## Adding a title
+
+Make `games/<TITLE_ID>/`, drop in the `<TITLE_ID>.ini` that worked, add any
+patch XML that belongs with it, and a line in the table above. Rules that held
+for every title so far: the cap is a vblank divider of the 120 Hz output, so 30,
+40, 60 and 120 are the even cadences; a title whose logic breaks above 60 gets
+`cap=60`; a title that needs to render above 30 first needs its own FPS unlock
+patch, which is a GoldHEN patch and not this plugin's business.
