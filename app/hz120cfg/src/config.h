@@ -26,7 +26,7 @@
  */
 
 #define APP_NAME    "hz120cfg"   /* internal id: log tag, dmem name */
-#define APP_VERSION "1.0.0"
+#define APP_VERSION "1.0.1"
 
 /* The grid lists games, not everything installed. store.c leaves a title out
  * when it is not a retail one: the title id is not CUSA and the content id in

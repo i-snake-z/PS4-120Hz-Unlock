@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "hzcfg.h"     /* common/: the ini parser the plugin uses too */
@@ -597,6 +598,13 @@ int store_apply(const Title *t, uint32_t edid)
 
 	(void)edid;   /* the caller has already put it into t->trust */
 	snprintf(path, sizeof(path), CFG_DIR "/%s.ini", t->tid);
+
+	/* A console that has never run the plugin has no /data/hz120 yet: the only
+	 * other mkdir is the plugin's own, and the plugin only loads into a title
+	 * that is already in plugins.ini - which is written below, after this. So
+	 * without this line the very first save fails with ENOENT and the folder is
+	 * never created. EEXIST comes back as -1 and is ignored. */
+	(void)mkdir(CFG_DIR, 0777);
 	if (t->trust != 0)
 		k = snprintf(body, sizeof(body), "hz120=%d\ncap=%d\ntrust=0x%08x\n", t->hz120, t->cap,
 		             (unsigned)t->trust);

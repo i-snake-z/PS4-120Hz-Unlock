@@ -29,7 +29,9 @@ typedef struct {
 int store_load(Title *list, int max);
 
 /* Write the title's ini and add/remove its plugins.ini line. `edid` goes in as
- * trust= (0 = leave it out). Returns 0 on success, -1 on a write error. */
+ * trust= (0 = leave it out). Creates /data/hz120 first if it is not there yet -
+ * a console that never ran the plugin has no such folder. Returns 0 on
+ * success, -1 on a write error. */
 int store_apply(const Title *t, uint32_t edid);
 
 /* Is /data/GoldHEN/plugins/hz120.prx there? */

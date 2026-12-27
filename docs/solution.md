@@ -35,6 +35,12 @@ read from a PC, easy to back up and easy to delete:
     cap=40       hold the title to 40 presented frames per second (0 = off)
 ```
 
+The folder is created on demand: the app does `mkdir("/data/hz120")` before its
+first save, and the plugin does the same at load. A console that has never run
+either has no such folder, and the folder cannot be left to the plugin alone -
+the plugin only loads into a title that is already in `plugins.ini`, which is
+written after the ini.
+
 ## The 120 Hz mechanism
 
 Retail firmware already knows 1080p120 - PSVR drives 120 Hz panels. What it

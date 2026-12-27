@@ -327,6 +327,9 @@ int main(void)
 			t = &list[sel];
 
 			if (press & ORBIS_PAD_BUTTON_CROSS) {
+				int      was_hz120 = t->hz120;
+				uint32_t was_trust = t->trust;
+
 				t->hz120 = t->hz120 ? 0 : 1;
 				if (t->hz120)
 					t->trust = env.has_edid ? env.edid : 0;
@@ -341,18 +344,26 @@ int main(void)
 						         t->hz120 ? "ON" : "OFF",
 						         t->cap ? "ON" : "OFF");
 				} else {
+					/* nothing reached the disk - the card must not show a
+					 * state that a reboot would not bring back */
+					t->hz120 = was_hz120;
+					t->trust = was_trust;
 					snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);
 				}
 				dirty = 1;
 			}
 			if (press & (ORBIS_PAD_BUTTON_L1 | ORBIS_PAD_BUTTON_R1)) {
 				/* one cap only: 40 fps, a 3-vblank cadence on 120 Hz */
+				int was_cap = t->cap;
+
 				t->cap = t->cap ? 0 : UI_CAP_ON;
 				if (apply_title(t) == 0)
 					snprintf(msg, sizeof(msg), "%s: CAP AT 40 %s - SAVED",
 					         t->tid, t->cap ? "ON" : "OFF");
-				else
+				else {
+					t->cap = was_cap;
 					snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);
+				}
 				dirty = 1;
 			}
 		}
