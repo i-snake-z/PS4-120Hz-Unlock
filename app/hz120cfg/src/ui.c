@@ -10,6 +10,51 @@
 
 /* ---------------------------------------------------------------- text --- */
 
+/* ----------------------------------------------------------- the cap --- */
+/*
+ * What L1 / R1 step through, in ascending fps order: off, then the rates a
+ * 120 Hz output divides into evenly (ui.h has the divider arithmetic). R1 goes
+ * forward along the list and L1 backward, both wrapping - so R1 from off is
+ * 30, 40, 60, 120, off and L1 from off is 120, 60, 40, 30, off. An ini
+ * written by hand or by an older build can hold anything 20..120; the helpers
+ * below snap such a value to the nearest offered one so the card always shows
+ * what a press of L1 / R1 steps from.
+ */
+const int ui_cap_cycle[UI_CAP_COUNT] = { 0, 30, 40, 60, 120 };
+static const char *const k_cap_label[UI_CAP_COUNT] = {
+	"CAP OFF", "CAP 30 FPS", "CAP 40 FPS", "CAP 60 FPS", "CAP 120 FPS"
+};
+
+int ui_cap_index(int cap)
+{
+	int i, best = 0, bd = 1000;
+
+	for (i = 0; i < UI_CAP_COUNT; i++) {
+		int d = ui_cap_cycle[i] > cap ? ui_cap_cycle[i] - cap : cap - ui_cap_cycle[i];
+
+		if (d < bd) {
+			bd = d;
+			best = i;
+		}
+	}
+	return best;
+}
+
+int ui_cap_next(int cap)
+{
+	return ui_cap_cycle[(ui_cap_index(cap) + 1) % UI_CAP_COUNT];
+}
+
+int ui_cap_prev(int cap)
+{
+	return ui_cap_cycle[(ui_cap_index(cap) + UI_CAP_COUNT - 1) % UI_CAP_COUNT];
+}
+
+const char *ui_cap_label(int cap)
+{
+	return k_cap_label[ui_cap_index(cap)];
+}
+
 /* Cap-ink centre per size, in rows from the top of the cell: ('A' ink top +
  * ink bottom) / 2 as generated into font.c - xs 14..27 -> 21, s/sb 16..32 ->
  * 24, m 18..36 -> 27, l 21..43 -> 32. A label in a chip or a pill is centred
@@ -237,11 +282,9 @@ static void draw_card(uint8_t *fb, const Title *t, int x, int y, int selected, c
 		gfx_text(fb, tx, y + TILE_STATE1_Y + dy, FONT_SB, "120 HZ OFF", COL_DIM);
 	}
 
-	/* state line 2: the flip-rate cap, one value only (40 fps) - on or off */
-	if (t->cap != 0)
-		gfx_text(fb, tx, y + TILE_STATE2_Y + dy, FONT_SB, "CAP AT 40 ON", COL_ACCENT_TX);
-	else
-		gfx_text(fb, tx, y + TILE_STATE2_Y + dy, FONT_SB, "CAP AT 40 OFF", COL_DIM);
+	/* state line 2: the flip-rate cap - the fps it holds the title to, or off */
+	gfx_text(fb, tx, y + TILE_STATE2_Y + dy, FONT_SB, ui_cap_label(t->cap),
+	         t->cap != 0 ? COL_ACCENT_TX : COL_DIM);
 }
 
 /* --------------------------------------------------------------- chrome --- */
@@ -367,7 +410,7 @@ static void draw_footer(uint8_t *fb)
 	draw_pad(fb, PAD_X, c, cy);
 	gfx_text_c(fb, c, ly, FONT_SB, "ENABLE / DISABLE", COL_TEXT);
 
-	/* L1 / R1: turn the 40 fps cap on / off */
+	/* L1 / R1: step the flip-rate cap down / up the offered values */
 	c = x0 + cell + cell / 2;
 	l1 = padart_get(PAD_L1);
 	r1 = padart_get(PAD_R1);
@@ -376,7 +419,7 @@ static void draw_footer(uint8_t *fb)
 		draw_pad(fb, PAD_L1, px + l1->w / 2, cy);
 		draw_pad(fb, PAD_R1, px + l1->w + PAD_GAP + r1->w / 2, cy);
 	}
-	gfx_text_c(fb, c, ly, FONT_SB, "CAP AT 40 ON / OFF", COL_TEXT);
+	gfx_text_c(fb, c, ly, FONT_SB, "CAP: L1 LOWER / R1 HIGHER", COL_TEXT);
 
 	/* d-pad: move the cursor */
 	c = x0 + 2 * cell + cell / 2;

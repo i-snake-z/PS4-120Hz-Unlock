@@ -84,7 +84,7 @@ the art is plain `const` arrays like the font, and no image file or third-party
 graphic is shipped with the app.
 
 ```
-ENABLE / DISABLE      CAP AT 40 ON / OFF      MOVE      EXIT
+ENABLE / DISABLE      CAP: L1 LOWER / R1 HIGHER      MOVE      EXIT
      (X)                  (L1) (R1)          (d-pad)     (O)
 ```
 
@@ -112,7 +112,10 @@ state colour** - readable from across the room without reading the text:
 The legend in the section row (`120 HZ`, `OTHER TV`, `OFF`) is the same three
 colours. Inside a card: the icon sits in a dark rounded well (`COL_ICON_BG`), to
 its right the name (`FONT_M`, two lines of at most `TILE_TEXT_W`), the title id
-(`FONT_S`) and the two state lines (`FONT_SB`).
+(`FONT_S`) and the two state lines (`FONT_SB`). The second state line is the
+flip-rate cap, `CAP 60 FPS` (or 120 / 40 / 30) in the accent colour when set and
+`CAP OFF` in grey - `ui_cap_label()` in `ui.c`, driven by `ui_cap_cycle`
+(ascending, OFF / 30 / 40 / 60 / 120: R1 steps forward, L1 back).
 
 A one-line name is not left up at the top with a hole under it: `wrap2()` decides
 the line count first, and a title that fits in one line is drawn in the second

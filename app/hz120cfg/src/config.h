@@ -7,8 +7,9 @@
  * the plugin reads from /data/hz120/<TITLE_ID>.ini (common/hzcfg.h):
  *
  *     hz120=1 / 0            ask for 1920x1080 @ 120 Hz output
- *     cap=40                 flip-rate cap: the app offers only 40 fps (a
- *                            3-vblank cadence on 120 Hz), on or off
+ *     cap=60                 flip-rate cap: R1 steps up, L1 down, through
+ *                            OFF / 30 / 40 / 60 / 120 fps - the dividers a
+ *                            120 Hz output holds exactly (ui.h, UI_CAP_COUNT)
  *     trust=0x<edid>         the display this was enabled on: the plugin then
  *                            skips its 15 s keep-file countdown on that TV
  *
@@ -25,8 +26,12 @@
  * rasterised from Segoe UI (font.c, tools/mkfont.py).
  */
 
+#include "hzver.h"   /* common/: HZ120_VERSION, the release number */
+
 #define APP_NAME    "hz120cfg"   /* internal id: log tag, dmem name */
-#define APP_VERSION "1.0.1"
+#define APP_VERSION HZ120_VERSION /* common/hzver.h: the release, same one the plugin
+                                   * logs; the .pkg's own number is VERSION in the
+                                   * Makefile (01.02) - bump both together */
 
 /* The grid lists games, not everything installed. store.c leaves a title out
  * when it is not a retail one: the title id is not CUSA and the content id in

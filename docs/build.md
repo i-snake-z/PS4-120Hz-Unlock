@@ -246,7 +246,7 @@ load, and the plugin its own lines:
 <118>[GoldHEN] <Plugins Loader> Loaded Plugin /data/GoldHEN/plugins/hz120.prx
 <118>[GoldHEN] <Plugins Loader> plugin_load Dlsym 0x00000000 @ 0x80082dbf0
 <118>[GoldHEN] <Plugins Loader> plugin_load returned with 0x00000000
-[hz120] plugin_load v3 (hz120 + 15s keep + fliprate cap) title=CUSA03173 name=eboot.bin appver=01.09 goldhen_sdk=0xffffffff
+[hz120] plugin_load 1.0.2 (hz120 + 15s keep + fliprate cap + VideoOut mode guard + flip watch) title=CUSA03173 name=eboot.bin appver=01.09 goldhen_sdk=0xffffffff
 [hz120] cfg: hz120=1 cap=40 trust=0x71cc4d27
 [hz120] switch: readback refresh=13 (120Hz) res=11 enc=1 depth=24
 [hz120] keep: display 0x71cc4d27 is trusted by the ini - holding 120 Hz, no countdown

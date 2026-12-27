@@ -145,6 +145,7 @@ def main() -> int:
         run([clang, "--target=x86_64-pc-windows-msvc", "-O2", "-ffreestanding",
              "-fno-stack-protector", "-fno-builtin",
              "-isystem", str(PREVIEW / "include"), "-I", str(APP),
+             "-I", str(ROOT / "common"),      # hzver.h, via config.h
              "-c", str(src), "-o", str(obj)])
 
     exe = WORK / "uipreview.exe"

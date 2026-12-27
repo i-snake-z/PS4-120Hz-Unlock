@@ -273,12 +273,11 @@ int main(void)
 		snprintf(msg, sizeof(msg), "CANNOT LIST TITLES");
 		n = 0;
 	}
-	/* the app offers one cap, 40 fps: an ini from an older build may still
-	 * hold 120/60/30/24 - shown as ON and rewritten to 40 on the next save */
-	for (int i = 0; i < n; i++) {
-		if (list[i].cap != 0)
-			list[i].cap = UI_CAP_ON;
-	}
+	/* the app offers five caps (off / 30 / 40 / 60 / 120): an ini written by
+	 * hand or by an older build may hold any 20..120 - snap it to the nearest
+	 * offered value, so the card shows what a press of L1 / R1 steps from */
+	for (int i = 0; i < n; i++)
+		list[i].cap = ui_cap_cycle[ui_cap_index(list[i].cap)];
 	prefetch_page(list, n, sel, &loaded);
 
 	for (;;) {
@@ -340,9 +339,9 @@ int main(void)
 						         t->tid);
 					else
 						snprintf(msg, sizeof(msg),
-						         "%s: 120 HZ %s, CAP 40 %s - SAVED", t->tid,
+						         "%s: 120 HZ %s, %s - SAVED", t->tid,
 						         t->hz120 ? "ON" : "OFF",
-						         t->cap ? "ON" : "OFF");
+						         ui_cap_label(t->cap));
 				} else {
 					/* nothing reached the disk - the card must not show a
 					 * state that a reboot would not bring back */
@@ -353,13 +352,15 @@ int main(void)
 				dirty = 1;
 			}
 			if (press & (ORBIS_PAD_BUTTON_L1 | ORBIS_PAD_BUTTON_R1)) {
-				/* one cap only: 40 fps, a 3-vblank cadence on 120 Hz */
+				/* R1 steps the cap up (off, 30, 40, 60, 120, off), L1 down.
+				 * Both pressed in the same poll: R1 wins. */
 				int was_cap = t->cap;
 
-				t->cap = t->cap ? 0 : UI_CAP_ON;
+				t->cap = (press & ORBIS_PAD_BUTTON_R1) ? ui_cap_next(t->cap)
+				                                       : ui_cap_prev(t->cap);
 				if (apply_title(t) == 0)
-					snprintf(msg, sizeof(msg), "%s: CAP AT 40 %s - SAVED",
-					         t->tid, t->cap ? "ON" : "OFF");
+					snprintf(msg, sizeof(msg), "%s: %s - SAVED",
+					         t->tid, ui_cap_label(t->cap));
 				else {
 					t->cap = was_cap;
 					snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);

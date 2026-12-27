@@ -32,7 +32,7 @@ read from a PC, easy to back up and easy to delete:
 ```
 /data/hz120/<TITLE_ID>.ini
     hz120=1      ask the console for 1920x1080 @ 120 Hz output
-    cap=40       hold the title to 40 presented frames per second (0 = off)
+    cap=60       hold the title to 60 presented frames per second (0 = off)
 ```
 
 The folder is created on demand: the app does `mkdir("/data/hz120")` before its
@@ -153,6 +153,17 @@ and rate `k - 1`: `cap=40` on 120 Hz is rate **2**. A cap that does not divide
 the refresh rounds **down** to one that does (a cap is "at most") and the log
 line says what it really gives. No timer, no `sceKernelUsleep` shortfall, no
 frame jitter, nothing spinning: the pacing is the display's own.
+
+The app steps a title through exactly those four dividers plus off - **OFF /
+30 / 40 / 60 / 120** in ascending order (`ui_cap_cycle` in
+`app/hz120cfg/src/ui.h`), R1 walking it forward and L1 backward, both wrapping
+(`ui_cap_next` / `ui_cap_prev`); any other value in an ini (20..120 is accepted
+by `common/hzcfg.h`) is shown as the nearest offered one and rewritten on the
+next save. `cap=60` is the one for a title whose 60 fps logic breaks when frames
+arrive twice as fast as it expects: the output stays 1920x1080 @ 120 Hz, each
+rendered frame is held for 2 vblanks, and the game loop settles at 60.
+`cap=120` is the opposite extreme - it passes rate 0 even if the title asks for
+a divider itself.
 
 ### How it is hooked (and how it is not)
 

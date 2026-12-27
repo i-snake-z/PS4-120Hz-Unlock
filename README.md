@@ -1,12 +1,14 @@
-# PS4 1080p120 - per-game 120 Hz output + 40 fps cap
+# PS4 1080p120 - per-game 120 Hz output + frame-rate cap
 
 A **GoldHEN plugin + settings app** that make a retail **PS4** (Pro, Slim or
 base) output **1920x1080 @ 120 Hz** for the games you pick, with an optional,
-rock-steady **40 fps cap**.
+rock-steady **frame-rate cap**: 120, 60, 40 or 30 fps, or off.
 
 **Tested on a PS4 Pro** - FW 11.00, GoldHEN 2.4b18, a 1080p120 monitor - with **Red
-Dead Redemption 2** (`CUSA03041`, with GoldHEN's *Unlock FPS* patch) and
-**Bloodborne** (with the 60 fps patch; the 40 fps cap then pulls it down to 40).
+Dead Redemption 2** (`CUSA03041`, with GoldHEN's *Unlock FPS* patch), **Bloodborne**
+(with the 60 fps patch; the 40 fps cap then pulls it down to 40) and **Cuphead**
+(120 Hz, no patch, normal speed). The [tested games](#tested-games) table at the
+end of this file has the per-title settings.
 It should work on a **base / Slim retail PS4** just the same - 120 Hz output comes
 from the firmware, not from Pro hardware (VCFG reports 1080p120 running on a PS4
 Slim); it is simply not tested on one here.
@@ -14,19 +16,47 @@ Slim); it is simply not tested on one here.
 - **`plugin/hz120.prx`** - the plugin. GoldHEN loads it into the games named in
   `/data/GoldHEN/plugins.ini`, and into nothing else. It is the only thing that
   touches the display: at game start it asks for 1080p120 and, if you want, holds
-  the frame rate to 40 fps.
+  the frame rate to the cap you picked (120, 60, 40 or 30 fps).
 - **`app/hz120cfg` - "PS4 120Hz Unlock"** - the settings app. It lists your games
-  as cards: **X** turns 120 Hz on/off for the selected game, **L1/R1** toggles the
-  40 fps cap. All it does in the background is write two text files
+  as cards: **X** turns 120 Hz on/off for the selected game, **R1** steps the
+  frame-rate cap up and **L1** down - OFF / 30 / 40 / 60 / 120 fps, wrapping at
+  both ends. All it does in the background is write two text files
   (`/data/hz120/<TITLE_ID>.ini` and the title's line in
   `/data/GoldHEN/plugins.ini`); it never changes the display itself.
 
-**Both jobs are one plugin.** The 120 Hz switch *and* the 40 fps cap live in
+**Both jobs are one plugin.** The 120 Hz switch *and* the frame-rate cap live in
 `hz120.prx` (the cap is the `cap=` key of the title's ini). It is **not** a
 GoldHEN built-in and there is no second plugin to install. The cap works by
 pointing the game's own import of `sceVideoOutSetFlipRate` - the display's vblank
 divider - at a small hook, which is the same call GoldHEN's `force_30_fps.prx`
 uses to hold a title at 30 fps. Use one or the other for a game, not both.
+
+## Which cap to use
+
+**L1/R1** in the app steps a title's cap up and down a five-state list. **R1**
+moves forward (from OFF: 30, 40, 60, 120, OFF), **L1** moves back (from OFF:
+120, 60, 40, 30, OFF); both wrap, so either button always takes the next step
+from wherever the title is. Every nonzero state is a vblank divider a 120 Hz
+output holds exactly, so the frame pacing is the display's own:
+
+| cap | a flip every ... vblank | holds the title to | when |
+|---|---|---|---|
+| OFF | title's own choice | whatever the game asks for | the default - a title happy at 120 fps |
+| 30 | 4th | 30 fps | a title that wants 30 fps |
+| 40 | 3rd | 40 fps | 30 fps titles with a 60 fps patch (Bloodborne) - see below |
+| 60 | 2nd | 60 fps | **a title whose logic breaks at 120 fps**: the output stays 120 Hz, the game runs at the 60 it was written for |
+| 120 | 1st | 120 fps (1 : 1) | keep a title at 120 even if it sets a divider itself |
+
+`cap=60` on a 120 Hz output is the safe setting for a game that misbehaves at
+120: each rendered frame is shown for 2 refreshes, so the game loop settles at
+its intended 60 frames per second while the HDMI link never leaves 1080p120. A
+title that already locks itself to 60 loses nothing - it gets a perfectly even
+cadence.
+
+**What a cap cannot do:** it throttles *presentation*. A title that renders
+without waiting on its flips is not slowed down by it, and a title that reads the
+output refresh and scales its logic by that number still sees 120 Hz - for those,
+leave 120 Hz off for that game.
 
 ---
 
@@ -81,7 +111,8 @@ cap then overrides the 60 it asks for and keeps it at 40).
 ## Screenshots
 
 **PS4 120Hz Unlock** - Bloodborne and Red Dead Redemption 2 with **120 HZ ON THIS
-TV** and **CAP AT 40 ON**. The header chip reads `1920X1080 @ 60 HZ` because the
+TV** and a cap line (**CAP 40 FPS**; the screenshot predates the selectable cap
+and still reads **CAP AT 40 ON**). The header chip reads `1920X1080 @ 60 HZ` because the
 dashboard is at 60 Hz: the app only edits the ini files, it never changes the
 display itself.
 
@@ -134,7 +165,8 @@ Copy `IV0000-HZCF00001_00-HZ120CFG00000000.pkg` to the console (a USB stick, or
 
 Open **PS4 120Hz Unlock**. The grid lists the games installed on the console
 (homebrew is left out). Move with the d-pad, press **X** on a game to turn 120 Hz
-on for it, **L1/R1** to turn the 40 fps cap on/off, **O** to exit.
+on for it, **R1** to step the frame-rate cap up and **L1** to step it down
+(OFF / 30 / 40 / 60 / 120 fps), **O** to exit.
 
 That is the whole setup: the app writes `/data/hz120/<TITLE_ID>.ini` and the
 title's line in `/data/GoldHEN/plugins.ini`. The top bar shows `PLUGIN OK` when
@@ -146,14 +178,14 @@ step 1 has not been done.
 GoldHEN reads `plugins.ini` at every game launch, so nothing has to be restarted.
 Only the games you enabled get the plugin; everything else is untouched. The
 plugin switches the display to 1920x1080 @ 120 Hz, reads the mode back, and the
-40 fps cap (if on) follows the refresh.
+cap (if on) follows the refresh.
 
 ### Controls
 
 | Button  | Does                                          |
 |---------|-----------------------------------------------|
 | X       | 120 Hz on/off for the selected game           |
-| L1 / R1 | 40 fps cap on/off                             |
+| L1 / R1 | frame-rate cap: R1 higher, L1 lower          |
 | d-pad   | move the cursor between games                 |
 | O       | exit                                          |
 
@@ -182,8 +214,8 @@ plugin switches the display to 1920x1080 @ 120 Hz, reads the mode back, and the
 /data/hz120/<TITLE_ID>.ini
 
 hz120=1           force 1920x1080 @ 120 Hz output for this title (0/1)
-cap=40            hold this title to 40 fps (0 = off; 20..120 accepted, the app
-                  only offers 40)
+cap=60            hold this title to 60 presented frames per second (0 = off;
+                  20..120 accepted, the app steps OFF / 30 / 40 / 60 / 120)
 trust=0x71cc4d27  EDID fingerprint of the TV it was enabled on (app-written)
 ```
 
@@ -231,6 +263,19 @@ v0.5.4, GNU make, Git and a checkout of the
 
 ---
 
+## Tested games
+
+| Game | Title ID | App setting | Needs first | Result |
+|---|---|---|---|---|
+| **Red Dead Redemption 2** | `CUSA03041` | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
+| **Bloodborne** | `CUSA03173` | 120 HZ ON, **CAP 40 FPS** | GoldHEN's 60 fps patch | locked at 40 fps on a 120 Hz output |
+| **Cuphead** | `CUSA20499` | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+
+More games welcome - send the name, its title ID (on the card in the app) and what
+you picked.
+
+---
+
 ## Credits
 
 The 1080p120 path comes from **[VCFG](https://github.com/vcfg-labs/vcfg)** by
@@ -240,7 +285,7 @@ The 1080p120 path comes from **[VCFG](https://github.com/vcfg-labs/vcfg)** by
 the reference the mode switch in `hz120.prx` is built on.
 
 The rest of this repo is its own work, written and measured on the console: the
-40 fps cap and the import-slot hook that installs it (the same call GoldHEN's
+frame-rate cap and the import-slot hook that installs it (the same call GoldHEN's
 `force_30_fps.prx` uses to hold a title at 30 fps), the keep/revert contract, the
 per-title ini and the "PS4 120Hz Unlock" settings app. What is left of the
 approaches that did not work is in
@@ -263,5 +308,3 @@ crash it; read [docs/safety.md](docs/safety.md) before enabling anything. Use at
 your own risk - no warranty of any kind.
 
 Code is under the [MIT licence](LICENSE).
-
-

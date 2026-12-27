@@ -12,7 +12,7 @@
 # "HZ120CFG1" (letters after the digits) with CE-32957-6. Every installed
 # homebrew title here follows that shape (PLUG00001, PKGI13337, APOL00004).
 TITLE       := PS4 120Hz Unlock
-VERSION     := 01.01
+VERSION     := 01.02
 TITLE_ID    := HZCF00001
 CONTENT_ID  := IV0000-HZCF00001_00-HZ120CFG00000000
 

@@ -28,7 +28,7 @@ static Title g_list[N_TITLES] = {
 	{ "CUSA01765", "[PROTOTYPE2]", 0, 0, 0, 0, 0 },
 	{ "CUSA02290", "Call of Duty: Black Ops III", 1, 30, 0x71CC4D27u, 1, 1 },
 	{ "CUSA02947", "Helldivers: Super-Earth Ultimate Edition", 0, 120, 0, 0, 0 },
-	{ "CUSA03291", "Dead Island - Definitive Edition", 1, 24, 0x71CC4D27u, 1, 1 },
+	{ "CUSA03291", "Dead Island - Definitive Edition", 1, 30, 0x71CC4D27u, 1, 1 },
 	{ "TEST00001", "The Last of Us Part II Remastered", 0, 0, 0, 0, 0 },
 	{ "TEST00002", "Ghost of Tsushima Director's Cut", 1, 0, 0x71CC4D27u, 1, 1 },
 	{ "TEST00003", "Shadow of the Colossus", 0, 60, 0, 0, 0 },
@@ -40,7 +40,7 @@ static Title g_list[N_TITLES] = {
 	{ "TEST00009", "Horizon Zero Dawn Complete Edition", 0, 30, 0, 0, 0 },
 	{ "TEST00010", "God of War", 1, 0, 0x71CC4D27u, 1, 1 },
 	{ "TEST00011", "Spider-Man Remastered", 0, 0, 0, 0, 0 },
-	{ "TEST00012", "Bloodborne", 1, 24, 0x71CC4D27u, 1, 1 },
+	{ "TEST00012", "Bloodborne", 1, 40, 0x71CC4D27u, 1, 1 },
 	{ "TEST00013", "Sekiro: Shadows Die Twice", 0, 0, 0, 0, 0 },
 	{ "TEST00014", "Nioh 2 Complete Edition", 1, 0, 0, 1, 1 },
 	{ "TEST00015", "Street Fighter V Champion Edition", 0, 0, 0, 0, 0 },
@@ -118,7 +118,7 @@ int preview_main(void)
 
 	load_icons();
 
-	snprintf(msg, sizeof(msg), "%s: CAP AT 40 ON - SAVED", g_list[0].tid);
+	snprintf(msg, sizeof(msg), "%s: CAP 60 FPS - SAVED", g_list[0].tid);
 	ui_draw((uint8_t *)g_fb, g_list, N_TITLES, 0, &env, msg);
 	write_ppm("logs/preview1.ppm");
 

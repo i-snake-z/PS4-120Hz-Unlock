@@ -26,6 +26,13 @@
  * system library is patched, and no thread or timer is involved (see "pointing
  * the import" below for the measurements that ruled the alternatives out).
  *
+ * STEP 4 - the title's own request. A title can ask for its own output mode
+ * after plugin_load and undo step 2 (measured on CUSA20499, Cuphead): its
+ * ChangeOutputMode3 import slot is then pointed at guard_change3 while 120 Hz
+ * is held, and any rate but 120 is rewritten to the 120 Hz mode built from the
+ * request itself. mode_census() records which of the mode-changing calls the
+ * eboot imports at all - it writes nothing.
+ *
  * Every failure path logs and does nothing else. There is no retry loop and no
  * second code path that could act after a failure.
  *
@@ -43,6 +50,7 @@
 
 #include "avs.h"
 #include "hzcfg.h"
+#include "hzver.h"
 
 #define HZ_LOG_DIR "/data/hz120"
 
@@ -319,6 +327,9 @@ static avs_get_cur_fn  g_fn_cur;
 static avs_get_edid_fn g_fn_edid;
 static void           *g_fn_fliprate;   /* sceVideoOutSetFlipRate              */
 static void           *g_fn_flipstatus; /* sceVideoOutGetFlipStatus            */
+static void           *g_fn_submitflip; /* sceVideoOutSubmitFlip               */
+static void           *g_fn_vout_config;/* sceVideoOutConfigureOutputMode_     */
+static void           *g_fn_vout_setany;/* sceVideoOutModeSetAny_              */
 static uint64_t        g_base;          /* the eboot's load address            */
 
 static int sym(int mod, const char *name, void **out)
@@ -347,9 +358,16 @@ static void resolve_calls(void)
 		g_fn_fliprate = fn;
 	if (sym(g_vo, "sceVideoOutGetFlipStatus", &fn))
 		g_fn_flipstatus = fn;
-	hlog("sym: init=%d change3=%d edid=%d cur=%d fliprate=%d flipstatus=%d", g_fn_init != NULL,
-	     g_fn_change != NULL, g_fn_edid != NULL, g_fn_cur != NULL, g_fn_fliprate != NULL,
-	     g_fn_flipstatus != NULL);
+	if (sym(g_vo, "sceVideoOutSubmitFlip", &fn))
+		g_fn_submitflip = fn;
+	if (sym(g_vo, "sceVideoOutConfigureOutputMode_", &fn))
+		g_fn_vout_config = fn;
+	if (sym(g_vo, "sceVideoOutModeSetAny_", &fn))
+		g_fn_vout_setany = fn;
+	hlog("sym: init=%d change3=%d edid=%d cur=%d fliprate=%d flipstatus=%d submitflip=%d voutcfg=%d setany=%d",
+	     g_fn_init != NULL, g_fn_change != NULL, g_fn_edid != NULL, g_fn_cur != NULL,
+	     g_fn_fliprate != NULL, g_fn_flipstatus != NULL, g_fn_submitflip != NULL,
+	     g_fn_vout_config != NULL, g_fn_vout_setany != NULL);
 }
 
 /* 0 and *m filled = the mode that is on screen, -1 = no answer. */
@@ -837,6 +855,30 @@ static void    *g_slot[16];
 static uint64_t g_slot_orig[16];
 static int      g_slot_n;
 
+/* The eboot's own module: the one whose first segment starts at the load address
+ * GoldHEN reported (see the note below on why its header is not there). 1 =
+ * found, mi filled. */
+static int eboot_info(OrbisKernelModuleInfo *mi)
+{
+	OrbisKernelModule handles[256];
+	size_t            count = 0, i;
+
+	if (sceKernelGetModuleList(handles, 256, &count) != 0)
+		count = 0;
+	if (count > 256)
+		count = 256;
+
+	for (i = 0; i < count; i++) {
+		memset(mi, 0, sizeof(*mi));
+		mi->size = sizeof(*mi);
+		if (sceKernelGetModuleInfo(handles[i], mi) != 0)
+			continue;
+		if ((uint64_t)mi->segmentInfo[0].address == g_base)
+			return 1;
+	}
+	return 0;
+}
+
 /*
  * The eboot itself cannot be found by an ELF header: measured on CUSA03041, at
  * the load address GoldHEN reports (0x400000) there is no 7f 45 4c 46 - the
@@ -904,6 +946,318 @@ static int import_point(uint64_t orig, uint64_t repl, const char *what)
 	return n;
 }
 
+
+/* ------------------------------------------- who else asks for a mode? --- */
+/*
+ * A title can ask for its own output mode after plugin_load and undo step 2
+ * without this plugin logging a revert at all: measured on CUSA20499 (Cuphead),
+ * the switch was made, the readback confirmed 120 Hz, the keep was trusted, the
+ * log had no revert line - and the display was back at 60 Hz once the game's
+ * own video init had run.
+ *
+ * The calls below are the ones that can do that. mode_census() resolves them and
+ * reads the eboot's data segments for their addresses (the same slots
+ * import_point writes); it only reports which of them this title imports and
+ * writes nothing.
+ */
+typedef struct {
+	const char *name;
+	int         vo;      /* 1 = libSceVideoOut, 0 = libSceAvSetting */
+	void       *fn;
+	int         slots;
+	uint64_t    first;
+} ModeCall;
+
+static ModeCall g_mode_call[] = {
+	/* libSceAvSetting: the exported names of AvSetting.h, nothing invented */
+	{ "sceAvSettingChangeOutputMode3",                           0, NULL, 0, 0 },
+	{ "sceAvSettingChangeOutputMode2",                           0, NULL, 0, 0 },
+	{ "sceAvSettingChangeOutputMode",                            0, NULL, 0, 0 },
+	{ "sceAvSettingNotifyVideoOutMode",                          0, NULL, 0, 0 },
+	{ "sceAvSettingNotifyAudioOutMode",                          0, NULL, 0, 0 },
+	{ "sceAvSettingGetCurrentHdmiDeviceId",                      0, NULL, 0, 0 },
+	{ "sceAvSettingGetDeviceInfo",                               0, NULL, 0, 0 },
+	{ "sceAvSettingGetHdmiMonitorInfo",                          0, NULL, 0, 0 },
+	{ "sceAvSettingIsSupportedVideoOutModeByHdmiMonitorInfo",    0, NULL, 0, 0 },
+	{ "sceAvSettingIsSuspendedProcessOutputModeAvailable",       0, NULL, 0, 0 },
+	{ "sceAvSettingIsSuspendedProcessOutputModeAvailable2",      0, NULL, 0, 0 },
+	{ "sceAvSettingRemoveProcessOutputMode",                     0, NULL, 0, 0 },
+	{ "sceAvSettingSetVideoOutputColorEffect",                   0, NULL, 0, 0 },
+	/* libSceVideoOut: everything that can set, ask for or tear down a mode */
+	{ "sceVideoOutConfigureOutputMode_",                         1, NULL, 0, 0 },
+	{ "sceVideoOutConfigureOutputModeEx_",                       1, NULL, 0, 0 },
+	{ "sceVideoOutConfigureOutputModeExSubmitDoneUnsafe_",       1, NULL, 0, 0 },
+	{ "sceVideoOutSysConfigureOutputMode_",                      1, NULL, 0, 0 },
+	{ "sceVideoOutModeSetAny_",                                  1, NULL, 0, 0 },
+	{ "sceVideoOutSysUpdateRenderingMode",                       1, NULL, 0, 0 },
+	{ "sceVideoOutSysUpdateDisplayParameter_",                   1, NULL, 0, 0 },
+	{ "sceVideoOutSysUpdatePrivilege",                           1, NULL, 0, 0 },
+	{ "sceVideoOutSysSetOutputCsc",                              1, NULL, 0, 0 },
+	{ "sceVideoOutSysSetDcePipeMode",                            1, NULL, 0, 0 },
+	{ "sceVideoOutSysSetDisplayParameters",                      1, NULL, 0, 0 },
+	{ "sceVideoOutSysSetOverscanRatio",                          1, NULL, 0, 0 },
+	{ "sceVideoOutOpen",                                         1, NULL, 0, 0 },
+	{ "sceVideoOutClose",                                        1, NULL, 0, 0 },
+	{ "sceVideoOutSetFlipRate",                                  1, NULL, 0, 0 },
+	{ "sceVideoOutSubmitFlip",                                   1, NULL, 0, 0 },
+	{ "sceVideoOutSubmitEopFlip",                                1, NULL, 0, 0 },
+	{ "sceVideoOutGetFlipStatus",                                1, NULL, 0, 0 },
+	{ "sceVideoOutGetResolutionStatus",                          1, NULL, 0, 0 },
+	{ "sceVideoOutGetCurrentOutputMode_",                        1, NULL, 0, 0 },
+	{ "sceVideoOutSysGetCurrentOutputMode_",                     1, NULL, 0, 0 },
+	{ "sceVideoOutSysGetResolutionStatus",                       1, NULL, 0, 0 },
+	{ "sceVideoOutSetBufferAttribute",                           1, NULL, 0, 0 },
+	{ "sceVideoOutRegisterBuffers",                              1, NULL, 0, 0 },
+	{ "sceVideoOutGetPortStatusInfo_",                           1, NULL, 0, 0 },
+	{ "sceVideoOutGetHdmiMonitorInfo_",                          1, NULL, 0, 0 },
+	{ "sceVideoOutGetCoredumpOutputMode",                        1, NULL, 0, 0 },
+	{ "sceVideoOutSetWindowModeMargins",                         1, NULL, 0, 0 },
+};
+#define MODE_CALL_N ((int)(sizeof(g_mode_call) / sizeof(g_mode_call[0])))
+
+static void mode_census(void)
+{
+	OrbisKernelModuleInfo mi;
+	uint32_t              s;
+	int                   i, n = 0, missing = 0;
+
+	for (i = 0; i < MODE_CALL_N; i++) {
+		void *fn = NULL;
+		if (sym(g_mode_call[i].vo ? g_vo : g_av, g_mode_call[i].name, &fn))
+			g_mode_call[i].fn = fn;
+		else
+			missing++;
+	}
+	if (!eboot_info(&mi)) {
+		hlog("census: no module starts at 0x%llx - nothing scanned",
+		     (unsigned long long)g_base);
+		return;
+	}
+	for (s = 0; s < mi.segmentCount && s < 4; s++) {
+		uint64_t a, end;
+
+		if (mi.segmentInfo[s].prot & 0x4)
+			continue;
+		a = ((uint64_t)mi.segmentInfo[s].address + 7) & ~7ULL;
+		end = (uint64_t)mi.segmentInfo[s].address + mi.segmentInfo[s].size;
+		for (; a + 8 <= end; a += 8) {
+			uint64_t v = *(const volatile uint64_t *)a;
+
+			if (v < 0x800000000ULL || v >= 0x900000000ULL)
+				continue;              /* module addresses only */
+			for (i = 0; i < MODE_CALL_N; i++) {
+				if (g_mode_call[i].fn == NULL || (uint64_t)g_mode_call[i].fn != v)
+					continue;
+				if (g_mode_call[i].slots++ == 0) {
+					g_mode_call[i].first = a;
+					n++;
+				}
+			}
+		}
+	}
+	for (i = 0; i < MODE_CALL_N; i++) {
+		if (g_mode_call[i].slots > 0)
+			hlog("census: imports %s (%d slot(s), first 0x%llx)", g_mode_call[i].name,
+			     g_mode_call[i].slots, (unsigned long long)g_mode_call[i].first);
+	}
+	hlog("census: %d of %d names imported by this eboot, %d names not exported here", n,
+	     MODE_CALL_N, missing);
+}
+
+/* How many data slots of the eboot hold this call's address (0 = not imported). */
+static int mode_slots(const char *name)
+{
+	int i;
+
+	for (i = 0; i < MODE_CALL_N; i++) {
+		if (strcmp(g_mode_call[i].name, name) == 0)
+			return g_mode_call[i].slots;
+	}
+	return 0;
+}
+
+/* ------------------------------------------------- watching the display --- */
+/*
+ * The question "who put the display back to 60 Hz" cannot be answered from the
+ * mode calls alone when the title imports none of them (measured: CUSA20499
+ * imports no ChangeOutputMode and no ConfigureOutputMode at all). So the mode is
+ * read back during play: the title's own sceVideoOutSubmitFlip import slot is
+ * the tick - every frame passes through it - and every 64th call the display
+ * mode is read and a line is written when it differs from the last one seen.
+ * Both the tick and the read are diagnostic; the flip itself is passed straight
+ * through with the title's own arguments.
+ */
+typedef int32_t (*vo_submitflip_fn)(int32_t handle, int32_t buffer, int32_t flip_mode, int64_t flip_arg);
+
+static volatile int g_flip_calls;
+static int          g_watch_last = -2;
+static uint64_t     g_watch_next;      /* sdk process time of the next read */
+
+static void watch_poll(int force)
+{
+	AvsMode  m;
+	uint64_t now = sceKernelGetProcessTime();
+	int      hz;
+
+	if (!force && now < g_watch_next)
+		return;
+	g_watch_next = now + 500000ULL;    /* two reads a second at most */
+	if (read_cur(&m) != 0)
+		return;
+	hz = avs_hz_from_code(m.refresh_rate);
+	if (hz == g_watch_last)
+		return;
+	g_watch_last = hz;
+	hlog("watch: t=%llu ms after %d flips the display is refresh=%llu (%dHz) res=%llu",
+	     (unsigned long long)(now / 1000ULL), (int)g_flip_calls,
+	     (unsigned long long)m.refresh_rate, hz, (unsigned long long)m.resolution);
+}
+
+static int32_t watch_submitflip(int32_t handle, int32_t buffer, int32_t flip_mode, int64_t flip_arg)
+{
+	int n = __atomic_fetch_add(&g_flip_calls, 1, __ATOMIC_RELAXED) + 1;
+
+	if ((n & 0x3f) == 1)
+		watch_poll(n == 1);
+	return ((vo_submitflip_fn)g_fn_submitflip)(handle, buffer, flip_mode, flip_arg);
+}
+
+/*
+ * sceVideoOutConfigureOutputMode_ and sceVideoOutModeSetAny_ - the pair Unity
+ * uses on PS4 instead of the AvSetting calls. Measured on CUSA20499: the eboot
+ * imports both (their addresses sit in its .data at 0x1a3d6c8 / 0x1a3d6b0), and
+ * the display drops to 60 Hz within the first ten seconds of the title's video
+ * init, right before the burst of SetFlipRate calls.
+ *
+ * Both take arguments whose layout has not been verified here, so the wrapper
+ * logs what it is handed and passes the call straight through - except while
+ * 120 Hz is held, when ConfigureOutputMode_ is not applied at all: the display
+ * is re-read, put back on 120 Hz if it left it, and the title gets 0 back as if
+ * its own mode had been taken. 120 Hz then stays on for the whole session and
+ * the title reads its resolution back from the display, which is 120 Hz.
+ */
+typedef int64_t (*vo_generic_fn)(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                                 uint64_t a6);
+
+/* four qwords at a pointer that lands inside the eboot image, nothing otherwise */
+static void dump_eboot_qwords(const char *what, uint64_t p)
+{
+	if (p < 0x400000ULL || p >= 0x2000000ULL)
+		return;
+	hlog("%s at 0x%llx: %llx %llx %llx %llx", what, (unsigned long long)p,
+	     (unsigned long long)((const uint64_t *)p)[0], (unsigned long long)((const uint64_t *)p)[1],
+	     (unsigned long long)((const uint64_t *)p)[2], (unsigned long long)((const uint64_t *)p)[3]);
+}
+
+/* Put the display back on 120 Hz if the title has just moved it, and say so. */
+static void reassert_120(const char *why)
+{
+	AvsMode cur, want, back;
+	int32_t r;
+
+	if (g_fn_change == NULL || g_fn_cur == NULL)
+		return;
+	if (read_cur(&cur) != 0) {
+		hlog("%s: display could not be read back - nothing done", why);
+		return;
+	}
+	if (cur.refresh_rate == AVS_HZ_120_CODE) {
+		hlog("%s: display is refresh=13 (120Hz) res=%llu - nothing to redo", why,
+		     (unsigned long long)cur.resolution);
+		return;
+	}
+	hlog("%s: display is refresh=%llu (%dHz) res=%llu - asking for 120 Hz again", why,
+	     (unsigned long long)cur.refresh_rate, avs_hz_from_code(cur.refresh_rate),
+	     (unsigned long long)cur.resolution);
+	avs_mode_build_120(&want, &cur);
+	r = ask_mode(&want);
+	if (r != 0) {
+		hlog("%s: re-ask rc=0x%08x - the display stays at %dHz", why, (unsigned)r,
+		     avs_hz_from_code(cur.refresh_rate));
+		return;
+	}
+	if (read_cur(&back) == 0)
+		hlog("%s: readback refresh=%llu (%dHz) res=%llu", why,
+		     (unsigned long long)back.refresh_rate, avs_hz_from_code(back.refresh_rate),
+		     (unsigned long long)back.resolution);
+}
+
+static int64_t guard_vout_config(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                                 uint64_t a6)
+{
+	vo_generic_fn orig = (vo_generic_fn)g_fn_vout_config;
+
+	hlog("game: sceVideoOutConfigureOutputMode_(0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx)",
+	     (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
+	     (unsigned long long)a4, (unsigned long long)a5, (unsigned long long)a6);
+	dump_eboot_qwords("game: cfg arg1", a1);
+	if (g_switched) {
+		reassert_120("game ConfigureOutputMode_");
+		hlog("game: ConfigureOutputMode_ answered 0, the title's own mode was not applied");
+		return 0;
+	}
+	return orig(a1, a2, a3, a4, a5, a6);
+}
+
+static int64_t guard_vout_setany(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                                 uint64_t a6)
+{
+	vo_generic_fn orig = (vo_generic_fn)g_fn_vout_setany;
+	int64_t       r = orig(a1, a2, a3, a4, a5, a6);
+
+	hlog("game: sceVideoOutModeSetAny_(0x%llx, 0x%llx, 0x%llx, 0x%llx) rc=0x%08x",
+	     (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
+	     (unsigned long long)a4, (unsigned)r);
+	if (g_switched)
+		reassert_120("after the title's ModeSetAny_");
+	return r;
+}
+
+
+/*
+ * The title's own ChangeOutputMode3, taken at its import slot while 120 Hz is
+ * held. Any rate but 120 is rewritten to the 120 Hz mode built from the request
+ * itself (the title's resolution, encoding, range, colorimetry and depth are
+ * kept, only the rate changes - the rule avs_mode_build_120 already uses), and
+ * the title still gets 0 back so it carries on as if its own mode had been
+ * taken. If the rewrite is refused, 0 is returned as well: the title believes
+ * it got what it asked for while the display stays where this plugin put it.
+ * With g_switched clear (hz120 off, or a switch that was reverted) the call is
+ * passed through untouched.
+ */
+static int32_t guard_change3(uint64_t dev, const void *p1, const uint32_t *p2, const AvsMode *mode,
+                             const uint32_t *p4, const void *p5, uint64_t flags)
+{
+	avs_change3_fn orig = (avs_change3_fn)g_fn_change;
+	AvsMode        want;
+	int32_t        r;
+
+	if (mode == NULL || !avs_mode_valid(mode)) {
+		hlog("game: ChangeOutputMode3 without a usable mode (%p) flags=0x%llx - passed on",
+		     (const void *)mode, (unsigned long long)flags);
+		return orig(dev, p1, p2, mode, p4, p5, flags);
+	}
+	hlog("game: ChangeOutputMode3 asks refresh=%llu (%dHz) res=%llu enc=%u range=%u color=%u depth=%u flags=0x%llx",
+	     (unsigned long long)mode->refresh_rate, avs_hz_from_code(mode->refresh_rate),
+	     (unsigned long long)mode->resolution, (unsigned)mode->encoding, (unsigned)mode->range,
+	     (unsigned)mode->colorimetry, (unsigned)mode->depth, (unsigned long long)flags);
+	if (!g_switched || mode->refresh_rate == AVS_HZ_120_CODE)
+		return orig(dev, p1, p2, mode, p4, p5, flags);
+
+	avs_mode_build_120(&want, mode);
+	r = orig(dev, p1, p2, &want, p4, p5, flags);
+	if (r == (int32_t)AVS_NOT_OFFERED) {
+		hlog("game: 120 Hz rewrite answered 0x809a0005 - one retry with flag 0x8000");
+		r = orig(dev, p1, p2, &want, p4, p5, flags | AVS_FLAG_CONFIRM);
+	}
+	if (r != 0)
+		hlog("game: 120 Hz rewrite rc=0x%08x - answering 0, the display is left at 120 Hz",
+		     (unsigned)r);
+	else
+		hlog("game: request rewritten to refresh=13 (120Hz) res=%llu - 120 Hz stays on",
+		     (unsigned long long)want.resolution);
+	return 0;
+}
 
 /*
  * Presented frames, read where the game itself reads them: the flip counter of
@@ -1050,7 +1404,9 @@ plugin_load(int32_t argc, const char *argv[])
 	sceKernelMkdir(HZ_LOG_DIR, 0777);
 	g_log_fd = sceKernelOpen(g_log_path, 0x209 /*O_WRONLY|O_CREAT|O_APPEND*/, 0666);
 
-	hlog("plugin_load v3 (hz120 + 15s keep + fliprate cap) title=%s name=%s appver=%s goldhen_sdk=0x%08x",
+	/* HZ120_VERSION (common/hzcfg.h) is the release number the app logs too;
+	 * the old internal "vN" build counter it replaces is in git history */
+	hlog("plugin_load " HZ120_VERSION " (hz120 + 15s keep + fliprate cap + VideoOut mode guard + flip watch) title=%s name=%s appver=%s goldhen_sdk=0x%08x",
 	     g_title, name, ver, (unsigned)sdk);
 
 	read_title_cfg(&cfg);
@@ -1064,6 +1420,22 @@ plugin_load(int32_t argc, const char *argv[])
 		switch_to_120(&cfg);
 	else
 		hlog("hz120=0 - the output mode is left alone");
+
+	/* a title that asks for its own output mode from here on would undo that:
+	 * the census reports which of those calls this eboot imports at all, the
+	 * guard takes the one call whose argument shape is known, and the flip tick
+	 * reads the display back while the title runs */
+	if (cfg.hz120) {
+		mode_census();
+		if (g_switched && g_fn_change != NULL && mode_slots("sceAvSettingChangeOutputMode3") > 0)
+			(void)import_point((uint64_t)g_fn_change, (uint64_t)guard_change3, "change3");
+		if (g_fn_submitflip != NULL)
+			(void)import_point((uint64_t)g_fn_submitflip, (uint64_t)watch_submitflip, "submitflip");
+		if (g_fn_vout_config != NULL && mode_slots("sceVideoOutConfigureOutputMode_") > 0)
+			(void)import_point((uint64_t)g_fn_vout_config, (uint64_t)guard_vout_config, "voutcfg");
+		if (g_fn_vout_setany != NULL && mode_slots("sceVideoOutModeSetAny_") > 0)
+			(void)import_point((uint64_t)g_fn_vout_setany, (uint64_t)guard_vout_setany, "voutsetany");
+	}
 
 	/* the cap is computed from the mode the console ends up in, not the one we
 	 * asked for: after a refused or reverted switch the divisor must still match

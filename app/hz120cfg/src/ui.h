@@ -25,9 +25,42 @@ typedef struct {
 	                     * the version command stayed silent (goldhen.h) */
 } Env;
 
-/* The flip-rate cap the app offers, in fps; 0 in a Title means off. 40 is the
- * only one worth having: on a 120 Hz output it is a flip every third vblank. */
-#define UI_CAP_ON 40
+/*
+ * The flip-rate caps the app offers, in fps, in ascending order; 0 = off, the
+ * title's own SetFlipRate value is passed through and off counts as "above
+ * 120". R1 walks the list forward and L1 backward, wrapping at both ends, so
+ * R1 from off gives 30, 40, 60, 120, off and L1 from off gives 120, 60, 40,
+ * 30, off - whichever button is pressed, from wherever the title is now.
+ *
+ * Every nonzero entry is a vblank divider a 120 Hz output holds exactly,
+ * because sceVideoOutSetFlipRate(rate) divides by rate + 1 (plugin/main.c, the
+ * cap):
+ *
+ *     120 = a flip on every vblank   (divisor 0)
+ *      60 = every 2nd vblank          (divisor 1)
+ *      40 = every 3rd vblank          (divisor 2)
+ *      30 = every 4th vblank          (divisor 3)
+ *
+ * 120 is the "no throttle" state that still overrides a title's own divider;
+ * 60 is the one for titles whose logic is tied to 60 frames - the output stays
+ * 120 Hz while the title runs at its intended speed. 40 stays in the list for
+ * the 30 fps titles the cap was made for (Bloodborne with its 60 fps patch).
+ * The ini takes any 20..120 (common/hzcfg.h); the app offers these five.
+ */
+#define UI_CAP_COUNT 5
+
+extern const int ui_cap_cycle[UI_CAP_COUNT];
+
+/* Position in ui_cap_cycle of the offered value nearest to `cap` (0 = off). */
+int ui_cap_index(int cap);
+
+/* What R1 (forward) and L1 (backward) step to from `cap`, wrapping - always
+ * an offered value. */
+int ui_cap_next(int cap);
+int ui_cap_prev(int cap);
+
+/* "CAP OFF" / "CAP 60 FPS" ... for the card and the message line. */
+const char *ui_cap_label(int cap);
 
 /* Draw the whole screen around `sel` (0 .. n-1). `msg` may be NULL or empty. */
 void ui_draw(uint8_t *fb, const Title *list, int n, int sel, const Env *e, const char *msg);
