@@ -524,18 +524,6 @@ void ui_draw(uint8_t *fb, const Title *list, int n, int sel, const Env *e, const
 
 /* --------------------------------------------------------------- update --- */
 
-/* one pad hint, icon + label, centred on cx */
-static void draw_hint(uint8_t *fb, int cx, int cy, int pad, const char *t, uint32_t col)
-{
-	const PadIcon *a = padart_get(pad);
-	int            wa = a != NULL ? a->w : 0;
-	int            x = cx - (wa + PAD_GAP + gfx_text_w(FONT_SB, t)) / 2;
-
-	if (a != NULL)
-		draw_pad(fb, pad, x + wa / 2, cy);
-	gfx_text(fb, x + wa + PAD_GAP, cap_y(cy, FONT_SB), FONT_SB, t, col);
-}
-
 /* two pad hints on one row, centred as a pair: (pad) text   (pad) text */
 static void draw_choice(uint8_t *fb, int cx, int cy, int pad1, const char *t1, int pad2,
                         const char *t2, uint32_t col)
@@ -556,8 +544,26 @@ static void draw_choice(uint8_t *fb, int cx, int cy, int pad1, const char *t1, i
 	gfx_text(fb, x + wb + PAD_GAP, cap_y(cy, FONT_SB), FONT_SB, t2, col);
 }
 
+/* `note` under the outcome: one line, or two split at the first '\n'. */
+static void draw_note(uint8_t *fb, int cx, int y, const char *note)
+{
+	char first[80];
+	int  i = 0;
+
+	if (note == NULL || note[0] == 0)
+		return;
+	while (note[i] != 0 && note[i] != '\n' && i < (int)sizeof(first) - 1) {
+		first[i] = note[i];
+		i++;
+	}
+	first[i] = 0;
+	gfx_text_c(fb, cx, y, FONT_SB, first, COL_WARN);
+	if (note[i] == '\n' && note[i + 1] != 0)
+		gfx_text_c(fb, cx, y + 42, FONT_SB, note + i + 1, COL_WARN);
+}
+
 void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int pct,
-                    const char *line)
+                    const char *line, const char *note)
 {
 	const int pw = 1040, ph = 400;
 	int       x = (FB_WIDTH - pw) / 2, y = 336;
@@ -575,14 +581,17 @@ void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int p
 	gfx_round_frame(fb, x, y, pw, ph, TILE_RADIUS, 3, COL_ACCENT_TX);
 	gfx_grad_h(fb, x + 24, y + 2, pw - 48, 3, COL_TEAL, COL_BLUE);
 
-	gfx_text_c(fb, cx, y + 34, FONT_L, "UPDATE AVAILABLE", COL_TEAL_TX);
-	snprintf(buf, sizeof(buf), "THIS BUILD %s   ->   %s", APP_VERSION, ver);
-	gfx_text_c(fb, cx, y + 98, FONT_M, buf, COL_TEXT);
-	gfx_text_c(fb, cx, y + 152, FONT_SB, "PLUGIN hz120.prx  +  APP .pkg", COL_DIM);
+	if (state != UI_UPD_RESULT) {
+		/* the offer, and the same panel while the bytes are coming in */
+		gfx_text_c(fb, cx, y + 34, FONT_L, "UPDATE AVAILABLE", COL_TEAL_TX);
+		snprintf(buf, sizeof(buf), "THIS BUILD %s   ->   %s", APP_VERSION, ver);
+		gfx_text_c(fb, cx, y + 98, FONT_M, buf, COL_TEXT);
+		gfx_text_c(fb, cx, y + 152, FONT_SB, "PLUGIN hz120.prx  +  APP .pkg", COL_DIM);
+	}
 
 	if (state == UI_UPD_OFFER) {
 		draw_choice(fb, cx, y + 266, PAD_X, "UPDATE NOW", PAD_O, "NOT NOW", COL_TEXT);
-		gfx_text_c(fb, cx, y + 326, FONT_XS, "FROM GITHUB - SHA256 CHECKED BEFORE INSTALL",
+		gfx_text_c(fb, cx, y + 326, FONT_XS, "FROM THE REPO - SHA256 CHECKED BEFORE INSTALL",
 		           COL_DIM);
 	} else if (state == UI_UPD_BUSY) {
 		int bx = cx - 360, bw = 720, by = y + 246, bh = 22, fw;
@@ -601,9 +610,10 @@ void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int p
 			gfx_pill_grad_h(fb, bx, by, fw, bh, COL_TEAL, COL_ACCENT_TX);
 		else if (fw > 0)
 			gfx_round_rect(fb, bx, by, fw, bh, bh / 2, COL_TEAL);
-	} else {
+	} else {                      /* UI_UPD_RESULT: what happened, what next */
 		if (line != NULL)
-			gfx_text_c(fb, cx, y + 226, FONT_M, line, COL_TEXT);
-		draw_hint(fb, cx, y + 316, PAD_O, "CONTINUE", COL_TEXT);
+			gfx_text_c(fb, cx, y + 56, FONT_L, line, COL_TEXT);
+		draw_note(fb, cx, y + 158, note);
+		draw_choice(fb, cx, y + 300, PAD_X, "CONTINUE", PAD_O, "EXIT", COL_TEXT);
 	}
 }

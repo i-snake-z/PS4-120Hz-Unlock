@@ -43,39 +43,45 @@ static char *trim(char *s)
 	return s;
 }
 
-/* Where everything is fetched from: REMOTE_BASE, or the one URL in
- * /data/hz120/remote.txt when that file is there and sane (config.h). Read
- * once; the override has to be a full http:// or https:// base ending in '/'
- * - anything else falls back to GitHub rather than breaking the features. */
+/* Where everything is fetched from: REMOTE_BASE (GitHub), or what
+ * /data/hz120/remote.txt says (config.h): the word `github` for the repo again,
+ * or one http:// / https:// base ending in '/' - a mirror, or the repo served
+ * off a PC. Blank lines and '#' comments are skipped; the first other line
+ * decides. Read once per run; anything that is neither of the two falls back to
+ * GitHub rather than breaking the features. */
 static const char *remote_base(void)
 {
-	static char  base[192];
-	static int   loaded = 0;
-	FILE        *f;
+	static char base[192];
+	static int  loaded = 0;
+	FILE       *f;
+	char        line[192];
 
 	if (loaded)
 		return base;
 	loaded = 1;
 	snprintf(base, sizeof(base), "%s", REMOTE_BASE);
 	f = fopen(REMOTE_OVERRIDE, "rb");
-	if (f != NULL) {
-		char line[192];
+	if (f == NULL)
+		return base;
+	while (fgets(line, sizeof(line), f) != NULL) {
+		char  *u = trim(line);
+		size_t n = strlen(u);
 
-		if (fgets(line, sizeof(line), f) != NULL) {
-			char *u = trim(line);
-			size_t n = strlen(u);
-
-			if ((strncmp(u, "http://", 7) == 0 || strncmp(u, "https://", 8) == 0) &&
-			    n > 8 && n < sizeof(base) && u[n - 1] == '/') {
-				snprintf(base, sizeof(base), "%s", u);
-				LOGI("remote: base from %s: %s", REMOTE_OVERRIDE, base);
-			} else {
-				LOGE("remote: %s is not an http(s) base ending in '/' - using GitHub",
-				     REMOTE_OVERRIDE);
-			}
+		if (*u == 0 || *u == '#' || *u == ';')
+			continue;
+		if (strcmp(u, "github") == 0 || strcmp(u, "repo") == 0) {
+			LOGI("remote: base: GitHub (%s says %s)", REMOTE_OVERRIDE, u);
+		} else if ((strncmp(u, "http://", 7) == 0 || strncmp(u, "https://", 8) == 0) &&
+		           n > 8 && n < sizeof(base) && u[n - 1] == '/') {
+			snprintf(base, sizeof(base), "%s", u);
+			LOGI("remote: base from %s: %s", REMOTE_OVERRIDE, base);
+		} else {
+			LOGE("remote: %s: '%s' is not an http(s) base ending in '/' nor "
+			     "'github' - using GitHub", REMOTE_OVERRIDE, u);
 		}
-		fclose(f);
+		break;
 	}
+	fclose(f);
 	return base;
 }
 

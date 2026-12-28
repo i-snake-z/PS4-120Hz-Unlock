@@ -207,7 +207,7 @@ def upload_prx(ftp: ftplib.FTP) -> None:
     unpacked ELF - a 92,224-byte prx reads back as 115,056 bytes with a
     different sha256. LIST reports the bytes that were actually stored, which
     is what this compares. What the console really loaded is in the plugin's
-    own log: `[hz120] plugin_load 1.0.5 ...` for each title it runs in
+    own log: `[hz120] plugin_load 1.0.4 ...` for each title it runs in
     (/data/hz120/hz120-<TITLE>.log, see --pull).
 
     The file is chmod'ed 777 after the STOR: GoldHEN's plugins loader opens the

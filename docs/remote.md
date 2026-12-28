@@ -1,4 +1,4 @@
-# The two things the app fetches from GitHub
+# The two things the app fetches at run time (GitHub, or your own server)
 
 The settings app speaks HTTPS (libSceNet / libSceSsl / libSceHttp, `src/net.c`)
 for two features that both need the repo at run time:
@@ -6,7 +6,13 @@ for two features that both need the repo at run time:
 1. **recommended settings** - the `.ini` files in [games/](../games/README.md):
    a card whose title has one gets a `PRESET` tag, and **Triangle** applies it;
 2. **the newest build** - `build/` in the repo: at startup the app asks whether
-   a newer build exists and offers to install it.
+   a newer build exists and offers to install it; a plugin missing from
+   `/data/GoldHEN/plugins` is fetched the same way whether or not it is an
+   update.
+
+Both go to the GitHub base in `config.h` (`REMOTE_BASE`) unless
+`/data/hz120/remote.txt` says otherwise - see [`remote.txt`](#remotetxt---github-or-your-own-server)
+at the end.
 
 Nothing else on the console changes: every write still goes through
 `store_apply()` (`src/store.c`), so a preset lands in the same
@@ -79,50 +85,71 @@ just produced + `common/hzver.h` (it refuses to run when `hzver.h` and the
 Makefile's `VERSION` disagree):
 
 ```
-version=1.0.5
+version=1.0.4
 prx=hz120.prx
 prx_size=92224
-prx_sha256=7009332b9234358c9d3bc14119c9783a699d2bc3cc3a03f7f8473254de648ff6
+prx_sha256=dcd499e7db89c7acf8e345537482436b66ef89555afc4a49e4f386b462eb1a31
 pkg=IV0000-HZCF00001_00-HZ120CFG00000000.pkg
 pkg_size=6619136
-pkg_sha256=d7da628c3c241503e16b57f8c0ea680decb9c20fdc20f7e559823aac378acc54
+pkg_sha256=2c00a1d70183ad34c9e4bcef4848f367d9c200733b088b160ca94f4e16b10bdf
 ```
 
 At startup, after the grid is already on screen (`main.c`):
 
 1. `remote_update_check(&updb, APP_VERSION)` fetches the manifest and compares
    `version=` with the running build's `HZ120_VERSION` (numeric, so `1.0.10` is
-   newer than `1.0.9`). Same or older, offline, or no manifest: nothing happens.
-2. Newer: the prompt (`ui_draw_update()`, `logs/preview5_small.png`):
+   newer than `1.0.9`). Same or older, offline, or no manifest: no update
+   prompt (the plugin restore below still runs when it is needed).
+2. **The plugin is missing** (`/data/GoldHEN/plugins/hz120.prx` is not there at
+   all, so the header says `PLUGIN MISSING`): `prx_install()` fetches
+   `build/<prx>` from the manifest, verifies it and writes it in place as 0777 -
+   **no update involved**, the manifest's build is used whether it is newer than
+   the app or not. The message line then says `PLUGIN 1.0.4 INSTALLED FROM THE
+   REPO` (or `PLUGIN MISSING - DOWNLOAD FAILED` / `- CANNOT WRITE THE FILE` /
+   `- NO MANIFEST FROM THE REPO`), and the header chip turns `PLUGIN OK` at the
+   next redraw. That is the only part of a build the app can install by itself,
+   so a console that has the app but not the plugin needs no FTP client.
+3. Newer: the prompt (`ui_draw_update()`, `logs/preview5_small.png`):
 
    ```
    UPDATE AVAILABLE
-   THIS BUILD 1.0.5   ->   1.0.6
+   THIS BUILD 1.0.4   ->   1.0.5
    PLUGIN hz120.prx  +  APP .pkg
    (X) UPDATE NOW      (O) NOT NOW
    ```
 
-   **O** dismisses it for this session - the header keeps a yellow `UPDATE 1.0.6`
+   **O** dismisses it for this session - the header keeps a yellow `UPDATE 1.0.5`
    chip, and the next start asks again. Nothing is downloaded.
-3. **X** runs `update_install()`:
+4. **X** runs `update_install()`:
    - `build/<prx>` is downloaded into `/data/hz120/hz120.new` while the progress
      panel is up (one redraw per 64 KB block), **size and sha256 are checked
      against the manifest**, and only then is it copied over
      `/data/GoldHEN/plugins/hz120.prx` (inside the GoldHEN credential window,
      like every other write to `/data/GoldHEN`) and chmod'ed to 0777 as it is
      created - see "The plugin has to be executable" below. The klog says
-     `plugin updated to 1.0.6 (/data/GoldHEN/plugins/hz120.prx, mode 0777)`.
+     `plugin updated to 1.0.5 (/data/GoldHEN/plugins/hz120.prx, mode 0777)`.
    - `build/<pkg>` is downloaded into `/data/hz120/update.pkg` the same way,
      verified the same way, and copied to `/data/pkg/IV0000-….pkg` - the folder
-     Settings -> Package Installer lists (`app 1.0.6 staged at …`). The app does
+     Settings -> Package Installer lists (`app 1.0.5 staged at …`). The app does
      **not** install it: see "Why the app never installs itself" below.
-   - The result screen says `PLUGIN UPDATED - APP IN /DATA/PKG`, and after
-     **O** the grid's message line carries the next step:
-     `PRESS O, THEN SETTINGS > PACKAGE INSTALLER TO INSTALL THE APP`. A failure
-     leaves its own line instead: `PLUGIN DOWNLOAD FAILED - NOTHING CHANGED`,
-     `COULD NOT WRITE THE PLUGIN FILE`, `PLUGIN UPDATED - APP DOWNLOAD FAILED`,
-     `PLUGIN UPDATED - CANNOT WRITE /DATA/PKG`. A file that fails its size or
-     hash test is deleted and **nothing is replaced**.
+   - The result panel (`logs/preview7_small.png`) then shows what was done and
+     what is left to do, with the two ways out:
+
+     ```
+     PLUGIN UPDATED - APP IN /DATA/PKG
+     CLOSE THE APP, THEN INSTALL THE NEW APP
+     SETTINGS > PACKAGE INSTALLER
+     (X) CONTINUE        (O) EXIT
+     ```
+
+     **X** goes back to the grid, whose message line repeats the next step
+     (`APP 1.0.5 IN /DATA/PKG - INSTALL IT FROM PACKAGE INSTALLER`); **O**
+     closes the app straight from that screen, ready for the installer. A
+     failure leaves its own headline instead and no note:
+     `PLUGIN DOWNLOAD FAILED - NOTHING CHANGED`, `COULD NOT WRITE THE PLUGIN
+     FILE`, `PLUGIN UPDATED - APP DOWNLOAD FAILED`, `PLUGIN UPDATED - CANNOT
+     WRITE /DATA/PKG`. A file that fails its size or hash test is deleted and
+     **nothing is replaced**.
 
 `build/latest.txt` is the only thing the prompt trusts for "is there something
 newer"; the sha256 protects the transfer (see the next section).
@@ -147,9 +174,9 @@ stayed at 60 Hz. Every plugin already in `/data/GoldHEN/plugins` (the FTP
 uploads) is `0777`; the two files that were `0666` were exactly the two this app
 had written itself.
 
-Builds before **1.0.5** copied the download with a plain `fopen("wb")` and so
+Builds before **1.0.4** copied the download with a plain `fopen("wb")` and so
 left 0666 (the `.pkg` in `/data/pkg` too - harmless there: Package Installer
-runs as root and only reads it). 1.0.5 does both halves:
+runs as root and only reads it). 1.0.4 does both halves:
 
 - `file_copy()` in `main.c` takes the mode now and sets it with
   `sceKernelChmod()` while the plugin copy is still empty; a copy that cannot
@@ -212,19 +239,51 @@ done, not an install it cannot.
 
 ---
 
-## `remote.txt` - a different base URL
+## `remote.txt` - GitHub or your own server
 
 ```
 /data/hz120/remote.txt
 ```
 
-One line, an `http://` or `https://` URL ending in `/`: it replaces `REMOTE_BASE`
-(`config.h`) for the index, the presets, the manifest and both downloads. A
-mirror of the repo, or a folder on your PC served with
-`python -m http.server` to see the update prompt without publishing a release -
-a manifest with `version=9.9.9` and the real file names/sizes/hashes is enough
-to walk the whole flow. Missing, empty or not http(s): GitHub is used and the
-klog says so (`remote: base from /data/hz120/remote.txt: …`).
+Where the app fetches the presets, the manifest and both downloads from is one
+switch in a text file. One line decides it:
+
+```
+github
+```
+
+or
+
+```
+http://192.168.1.50:8080/
+```
+
+- `github` (or `repo`) = the repo itself, `REMOTE_BASE` in `config.h`. This is
+  also what happens when the file is missing, empty, or holds something that is
+  neither of the two - the app never breaks because of this file.
+- an `http://` or `https://` URL **ending in `/`** = a mirror of the repo, or
+  the repo folder served off a PC. From the repo root:
+
+  ```powershell
+  python -m http.server 8080
+  ```
+
+  then write `http://<pc-ip>:8080/` - the same `games/index.txt`, the same
+  `build/latest.txt`, so the `PRESET` tags and the update prompt work exactly as
+  they do from GitHub. Editing `build/latest.txt` there (a `version=9.9.9` line
+  with the real file names, sizes and hashes) walks the whole update flow
+  without publishing a release.
+
+Blank lines and lines starting with `#` are skipped, so the file can keep its
+own note. The klog says which base was taken, once per run:
+
+```
+remote: base: GitHub (/data/hz120/remote.txt says github)
+remote: base from /data/hz120/remote.txt: http://192.168.1.50:8080/
+```
+
+The file is read at startup, so a change applies to the next time the app is
+opened (no rebuild, no FTP of the app - the file is the switch).
 
 ---
 
@@ -246,14 +305,16 @@ https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/build/IV0000-H
 net: load NET   = 0x00000000      the three sysmodules, then the contexts
 net: ready (mem 3001, ssl 2, http 2)
 remote: base from /data/hz120/remote.txt: http://…   only when that file is used
+remote: base: GitHub (/data/hz120/remote.txt says …)   the file says github
 remote: index: 5 preset(s) of 450 bytes
-remote: latest is 1.0.6, this build is 1.0.5 (prx 92224 B, pkg 6619136 B)
+remote: latest is 1.0.5, this build is 1.0.4 (prx 92224 B, pkg 6619136 B)
 remote: CUSA03173: hz120=1 cap=40 (396 bytes)          Triangle
-remote: hz120.prx: 92224 bytes, sha256 verified          X on the prompt
+remote: hz120.prx: 92224 bytes, sha256 verified          missing plugin, or X
 remote: IV0000-…pkg: 6619136 bytes, sha256 verified      X on the prompt
 net: TLS verify 0x… - accepted                           when a chain fails
-plugin updated to 1.0.6 (/data/GoldHEN/plugins/hz120.prx, mode 0777)
-app 1.0.6 staged at /data/pkg/IV0000-…pkg (6619136 bytes)
+plugin installed from 1.0.4 (/data/GoldHEN/plugins/hz120.prx, mode 0777)   missing plugin
+plugin updated to 1.0.5 (/data/GoldHEN/plugins/hz120.prx, mode 0777)
+app 1.0.5 staged at /data/pkg/IV0000-…pkg (6619136 bytes)
 plugin mode 0666 -> 0777 (/data/GoldHEN/plugins/hz120.prx)   start, only when wrong
 chmod /data/GoldHEN/plugins/hz120.prx to 0777 = 0x…     the mode could not be set
 cannot write /data/pkg/IV0000-…pkg                       only when the copy fails
@@ -267,7 +328,7 @@ cannot write /data/pkg/IV0000-…pkg                       only when the copy fa
 .\build.ps1                       # plugin + app
 python tools\mkbuild.py           # copies the two artefacts into build/, writes latest.txt
 git add build && git commit ...   # the manifest and the binaries go in together
-git tag v1.0.5 && git push --tags # notes and assets as before
+git tag v1.0.4 && git push --tags # notes and assets as before
 ```
 
 An app only ever offers a build whose `version=` is **greater** than its own

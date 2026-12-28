@@ -254,8 +254,17 @@ typedef struct {
 	const char     *what;     /* "DOWNLOADING PLUGIN" / "DOWNLOADING APP"   */
 } Upd;
 
-/* net_progress_fn of the two downloads: the update panel with the bar and the
- * byte count, redrawn once per 64 KB block. */
+/* One frame of the update panel in its busy state: `line` under the bar, the
+ * bar at `pct` per cent. */
+static void upd_show(Upd *u, int pct, const char *line)
+{
+	ui_draw_update(u->fb[*u->index], u->env, u->ver, UI_UPD_BUSY, pct, line, NULL);
+	(void)sceVideoOutSubmitFlip(g_vout, *u->index, ORBIS_VIDEO_OUT_FLIP_VSYNC, (*u->flip)++);
+	*u->index = (*u->index + 1) % FB_COUNT;
+}
+
+/* net_progress_fn of the two downloads: the panel with the bar and the byte
+ * count, redrawn once per 64 KB block. */
 static void upd_progress(long got, long total, void *arg)
 {
 	Upd  *u = (Upd *)arg;
@@ -264,9 +273,7 @@ static void upd_progress(long got, long total, void *arg)
 
 	snprintf(line, sizeof(line), "%s  %ld / %ld KB", u->what, got / 1024,
 	         total > 0 ? total / 1024 : 0);
-	ui_draw_update(u->fb[*u->index], u->env, u->ver, UI_UPD_BUSY, pct, line);
-	(void)sceVideoOutSubmitFlip(g_vout, *u->index, ORBIS_VIDEO_OUT_FLIP_VSYNC, (*u->flip)++);
-	*u->index = (*u->index + 1) % FB_COUNT;
+	upd_show(u, pct, line);
 }
 
 /* One button-press edge, blocking - the prompt screens have nothing else to
@@ -353,8 +360,8 @@ static void preset_mark(Title *t, const Env *env)
  */
 #define FILE_MODE_PRX 0777
 
-/* The plugin already on the console may be a 0666 file: every app build up to
- * 1.0.4 wrote it with a plain fopen() and the loader refused it. The
+/* The plugin already on the console may be a 0666 file: every release up to
+ * 1.0.3 wrote it with a plain fopen() and the loader refused it. The
  * credential window is open for store_load() anyway, so the mode is repaired on
  * every start - one chmod, nothing at all when it is 0777 already - and a game
  * started after the app works again without an update having to run first.
@@ -418,6 +425,51 @@ static int file_copy(const char *src, const char *dst, int mode)
 	return ok;
 }
 
+/* Download the build's plugin, check it against the manifest and put it in
+ * /data/GoldHEN/plugins/hz120.prx as FILE_MODE_PRX, inside the GoldHEN
+ * credential window. The busy panel is up while the bytes arrive. 0 = replaced;
+ * -1 = the download failed; -2 = the copy or its chmod failed. In both failure
+ * cases nothing is left behind: remote_download() deletes a file that does not
+ * match its size and hash, file_copy() deletes one it could not write. */
+static int prx_install(Upd *u, const RemoteBuild *b)
+{
+	struct jailbreak_backup jb;
+	char                     tmp[128];
+	int                      had, r;
+
+	u->what = "DOWNLOADING PLUGIN";
+	upd_show(u, 0, "DOWNLOADING PLUGIN");
+	snprintf(tmp, sizeof(tmp), CFG_DIR "/hz120.new");
+	if (remote_download(b->prx, b->prx_size, b->prx_sha, tmp, upd_progress, u) != NET_OK)
+		return -1;
+	had = gh_jailbreak(&jb);
+	r = file_copy(tmp, HZ_PRX, FILE_MODE_PRX);
+	if (had)
+		gh_unjailbreak(&jb);
+	remove(tmp);
+	return r == 0 ? 0 : -2;
+}
+
+/* What the result panel says when it is over: `line` the outcome, `note` the
+ * sentence under it (one line, or two split at '\n') and `msg` on the grid's
+ * message line once the user presses X to continue. */
+typedef struct {
+	char *line;
+	int   linen;
+	char *note;
+	int   noten;
+	char *msg;
+	int   msgn;
+} Outcome;
+
+/* a failure: the same words on the panel and on the grid, no note under it */
+static void outcome_fail(Outcome *o, const char *line)
+{
+	snprintf(o->line, (size_t)o->linen, "%s", line);
+	o->note[0] = 0;
+	snprintf(o->msg, (size_t)o->msgn, "%s", line);
+}
+
 /* The update the user accepted: the plugin first (small, straight over
  * /data/GoldHEN/plugins/hz120.prx), then the package - downloaded into
  * /data/hz120, verified, copied to /data/pkg where Settings -> Package
@@ -425,39 +477,17 @@ static int file_copy(const char *src, const char *dst, int mode)
  * above has what sceAppInstUtilAppInstallPkg() did. Both downloads are size-
  * and sha256-checked by remote_download() before anything is written into
  * place, so a failed one changes nothing. 0 = plugin replaced and the .pkg
- * staged in /data/pkg; `line` is the result screen, `msg` the grid's message
- * line after it. */
-static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen, char *msg,
-                          int msgn)
+ * staged in /data/pkg; `o` carries what the two screens say after it. */
+static int update_install(Upd *u, const RemoteBuild *b, Outcome *o)
 {
 	struct jailbreak_backup jb;
 	char                     tmp[128], pkg[128];
 	int                      had, r;
 
-#define UPD_SHOW(w, pct, text)                                                             \
-	do {                                                                               \
-		u->what = (w);                                                             \
-		ui_draw_update(u->fb[*u->index], u->env, u->ver, UI_UPD_BUSY, (pct), (text)); \
-		(void)sceVideoOutSubmitFlip(g_vout, *u->index, ORBIS_VIDEO_OUT_FLIP_VSYNC, \
-		                            (*u->flip)++);                                 \
-		*u->index = (*u->index + 1) % FB_COUNT;                                    \
-	} while (0)
-
-	snprintf(tmp, sizeof(tmp), CFG_DIR "/hz120.new");
-	UPD_SHOW("DOWNLOADING PLUGIN", 0, "DOWNLOADING PLUGIN");
-	if (remote_download(b->prx, b->prx_size, b->prx_sha, tmp, upd_progress, u) != NET_OK) {
-		snprintf(line, (size_t)linen, "PLUGIN DOWNLOAD FAILED - NOTHING CHANGED");
-		snprintf(msg, (size_t)msgn, "%s", line);
-		return -1;
-	}
-	had = gh_jailbreak(&jb);
-	r = file_copy(tmp, HZ_PRX, FILE_MODE_PRX);
-	if (had)
-		gh_unjailbreak(&jb);
-	remove(tmp);
+	r = prx_install(u, b);
 	if (r != 0) {
-		snprintf(line, (size_t)linen, "COULD NOT WRITE THE PLUGIN FILE");
-		snprintf(msg, (size_t)msgn, "%s", line);
+		outcome_fail(o, r == -1 ? "PLUGIN DOWNLOAD FAILED - NOTHING CHANGED"
+		                        : "COULD NOT WRITE THE PLUGIN FILE");
 		return -1;
 	}
 	LOGI("plugin updated to %s (%s, mode 0%03o)", b->ver, HZ_PRX, (unsigned)FILE_MODE_PRX);
@@ -467,14 +497,14 @@ static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen, c
 	 * paragraph above has what sceAppInstUtilAppInstallPkg() did to it. */
 	snprintf(tmp, sizeof(tmp), CFG_DIR "/update.pkg");
 	snprintf(pkg, sizeof(pkg), PKG_DIR "/" PKG_FILE);
-	UPD_SHOW("DOWNLOADING APP", 0, "DOWNLOADING APP");
+	u->what = "DOWNLOADING APP";
+	upd_show(u, 0, "DOWNLOADING APP");
 	if (remote_download(b->pkg, b->pkg_size, b->pkg_sha, tmp, upd_progress, u) != NET_OK) {
-		snprintf(line, (size_t)linen, "PLUGIN UPDATED - APP DOWNLOAD FAILED");
-		snprintf(msg, (size_t)msgn, "%s", line);
+		outcome_fail(o, "PLUGIN UPDATED - APP DOWNLOAD FAILED");
 		return -1;
 	}
 
-	UPD_SHOW("SAVING APP", 100, "SAVING APP TO /DATA/PKG");
+	upd_show(u, 100, "SAVING APP TO /DATA/PKG");
 	had = gh_jailbreak(&jb);
 	(void)mkdir(PKG_DIR, 0777);
 	r = file_copy(tmp, pkg, 0);   /* 0666 like an FTP upload: the installer reads it */
@@ -483,17 +513,19 @@ static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen, c
 	remove(tmp);
 	if (r != 0) {
 		LOGE("cannot write %s", pkg);
-		snprintf(line, (size_t)linen, "PLUGIN UPDATED - CANNOT WRITE /DATA/PKG");
-		snprintf(msg, (size_t)msgn, "%s", line);
+		outcome_fail(o, "PLUGIN UPDATED - CANNOT WRITE /DATA/PKG");
 		return -1;
 	}
 	LOGI("app %s staged at %s (%ld bytes)", b->ver, pkg, b->pkg_size);
 
-	snprintf(line, (size_t)linen, "PLUGIN UPDATED - APP IN /DATA/PKG");
-	snprintf(msg, (size_t)msgn,
-	         "PRESS O, THEN SETTINGS > PACKAGE INSTALLER TO INSTALL THE APP");
+	/* the result panel: what was done, then what the user has to do about the
+	 * one half the app cannot do itself (install its own package) */
+	snprintf(o->line, (size_t)o->linen, "PLUGIN UPDATED - APP IN /DATA/PKG");
+	snprintf(o->note, (size_t)o->noten,
+	         "CLOSE THE APP, THEN INSTALL THE NEW APP\nSETTINGS > PACKAGE INSTALLER");
+	snprintf(o->msg, (size_t)o->msgn,
+	         "APP %s IN /DATA/PKG - INSTALL IT FROM PACKAGE INSTALLER", b->ver);
 	return 0;
-#undef UPD_SHOW
 }
 
 /* ----------------------------------------------------------------- main --- */
@@ -552,10 +584,40 @@ int main(void)
 	index = (index + 1) % FB_COUNT;
 
 	if (net_init() == 0) {
+		int mr;
+
 		(void)remote_index_load();
 		for (int i = 0; i < n; i++)
 			preset_mark(&list[i], &env);
-		if (remote_update_check(&updb, APP_VERSION) > 0) {
+		mr = remote_update_check(&updb, APP_VERSION);
+
+		/* The plugin is not in /data/GoldHEN/plugins at all: put the repo's
+		 * copy there, the one build/latest.txt names - newer than this app or
+		 * not, an update is not what makes a missing plugin missing. A console
+		 * that has the app but not the plugin (fresh install, a wiped folder)
+		 * is then usable without an FTP client; the message line says so. */
+		if (!env.prx) {
+			if (mr < 0) {
+				snprintf(msg, sizeof(msg), "PLUGIN MISSING - NO MANIFEST FROM THE REPO");
+			} else {
+				Upd u = { g_fb, &env, updb.ver, &index, &flip_arg, "" };
+				int r = prx_install(&u, &updb);
+
+				if (r == 0) {
+					env.prx = 1;
+					LOGI("plugin installed from %s (%s, mode 0%03o)", updb.ver,
+					     HZ_PRX, (unsigned)FILE_MODE_PRX);
+					snprintf(msg, sizeof(msg), "PLUGIN %s INSTALLED FROM THE REPO",
+					         updb.ver);
+				} else if (r == -1) {
+					snprintf(msg, sizeof(msg), "PLUGIN MISSING - DOWNLOAD FAILED");
+				} else {
+					snprintf(msg, sizeof(msg), "PLUGIN MISSING - CANNOT WRITE THE FILE");
+				}
+			}
+			dirty = 1;
+		}
+		if (mr > 0) {
 			upd_avail = 1;
 			snprintf(env.upd, sizeof(env.upd), "%s", updb.ver);
 		}
@@ -568,12 +630,12 @@ int main(void)
 	 * keeps the yellow UPDATE chip for the rest of the session) */
 	if (upd_avail) {
 		Upd      u;
-		char     line[96];
+		char     line[96], note[128];
 		uint32_t hit = 0;
-		int      go = 0;
+		int      go = 0, quit = 0;
 
 		while (!go) {
-			ui_draw_update(g_fb[index], &env, updb.ver, UI_UPD_OFFER, 0, "");
+			ui_draw_update(g_fb[index], &env, updb.ver, UI_UPD_OFFER, 0, "", NULL);
 			(void)sceVideoOutSubmitFlip(g_vout, index, ORBIS_VIDEO_OUT_FLIP_VSYNC,
 			                            flip_arg++);
 			index = (index + 1) % FB_COUNT;
@@ -584,25 +646,34 @@ int main(void)
 				break;
 		}
 		if (go) {
-			line[0] = 0;
+			Outcome out = { line, (int)sizeof(line), note, (int)sizeof(note),
+			                msg, (int)sizeof(msg) };
+
+			line[0] = note[0] = 0;
 			u.fb = g_fb;
 			u.env = &env;
 			u.ver = updb.ver;
 			u.index = &index;
 			u.flip = &flip_arg;
 			u.what = "";
-			(void)update_install(&u, &updb, line, (int)sizeof(line), msg,
-			                     (int)sizeof(msg));
-			for (;;) {                 /* the result, until O or X */
-				ui_draw_update(g_fb[index], &env, updb.ver, UI_UPD_RESULT, 0, line);
+			(void)update_install(&u, &updb, &out);
+			for (;;) {                 /* the result: X continues, O exits */
+				ui_draw_update(g_fb[index], &env, updb.ver, UI_UPD_RESULT, 0, line,
+				                note);
 				(void)sceVideoOutSubmitFlip(g_vout, index, ORBIS_VIDEO_OUT_FLIP_VSYNC,
 				                            flip_arg++);
 				index = (index + 1) % FB_COUNT;
 				hit = pad_press(&prev);
-				if (hit & (ORBIS_PAD_BUTTON_CIRCLE | ORBIS_PAD_BUTTON_CROSS))
+				if (hit & ORBIS_PAD_BUTTON_CIRCLE) {
+					quit = 1;
+					break;
+				}
+				if (hit & ORBIS_PAD_BUTTON_CROSS)
 					break;
 			}
 			env.prx = store_prx_present();
+			if (quit)                /* O on the result screen leaves the app */
+				goto done;
 		}
 		dirty = 1;
 	}

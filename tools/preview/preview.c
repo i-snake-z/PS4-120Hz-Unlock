@@ -23,7 +23,7 @@
 
 /* The build the update screens offer: anything newer than the app's own
  * HZ120_VERSION (config.h), so the rendered prompt reads like the real one. */
-#define UPD_VER "1.0.6"
+#define UPD_VER "1.0.5"
 
 static Title g_list[N_TITLES] = {
 	{ "APOL00004", "Apollo Save Tool", 1, 40, 0x71CC4D27u, 1, 1 },
@@ -333,16 +333,17 @@ int preview_main(void)
 	write_ppm("logs/preview4.ppm");
 
 	/* the update prompt (main.c's startup check): the offer, the progress
-	 * panel of a download, and the result line, with the header's yellow
-	 * UPDATE chip on all three */
+	 * panel of a download, and the result panel (outcome, what to do next,
+	 * X continue / O exit), with the header's yellow UPDATE chip on all three */
 	snprintf(env.upd, sizeof(env.upd), UPD_VER);
-	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_OFFER, 0, "");
+	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_OFFER, 0, "", NULL);
 	write_ppm("logs/preview5.ppm");
 	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_BUSY, 37,
-	               "DOWNLOADING APP  4096 / 6464 KB");
+	               "DOWNLOADING APP  4096 / 6464 KB", NULL);
 	write_ppm("logs/preview6.ppm");
 	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_RESULT, 0,
-	               "PLUGIN UPDATED - APP IN /DATA/PKG");
+	               "PLUGIN UPDATED - APP IN /DATA/PKG",
+	               "CLOSE THE APP, THEN INSTALL THE NEW APP\nSETTINGS > PACKAGE INSTALLER");
 	write_ppm("logs/preview7.ppm");
 	env.upd[0] = 0;
 

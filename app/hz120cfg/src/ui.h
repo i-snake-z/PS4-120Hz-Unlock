@@ -80,12 +80,16 @@ void ui_draw(uint8_t *fb, const Title *list, int n, int sel, const Env *e, const
  *   UI_UPD_BUSY    a progress bar at `pct` per cent and `line` under it
  *                  ("DOWNLOADING PLUGIN  4096 / 90 KB")
  *   UI_UPD_RESULT  `line` as the outcome ("PLUGIN UPDATED - APP IN /DATA/PKG"),
- *                  the hints (O) CONTINUE
+ *                  `note` under it - one line, or two separated by '\n', for
+ *                  what to do next ("CLOSE THE APP, THEN INSTALL THE NEW APP"
+ *                  / "SETTINGS > PACKAGE INSTALLER") - and the hints
+ *                  (X) CONTINUE / (O) EXIT
  *
  * `ver` is the version build/latest.txt named (Env.upd carries it too).
+ * `note` is only drawn in UI_UPD_RESULT; pass NULL or "" elsewhere.
  */
 #define UI_UPD_OFFER  0
 #define UI_UPD_BUSY   1
 #define UI_UPD_RESULT 2
 void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int pct,
-                    const char *line);
+                    const char *line, const char *note);

@@ -31,7 +31,7 @@
 #define APP_NAME    "hz120cfg"   /* internal id: log tag, dmem name */
 #define APP_VERSION HZ120_VERSION /* common/hzver.h: the release, same one the plugin
                                    * logs; the .pkg's own number is VERSION in the
-                                   * Makefile (01.05) - bump both together */
+                                   * Makefile (01.04) - bump both together */
 
 /* The grid lists games, not everything installed. store.c leaves a title out
  * when it is not a retail one: the title id is not CUSA and the content id in
@@ -69,7 +69,10 @@
  *                             pressed on the card
  *   build/latest.txt          the newest published build: version, the two file
  *                             names, their sizes and sha256 (tools/mkbuild.py)
- *   build/<file>              the .prx and the .pkg themselves
+ *   build/<file>              the .prx and the .pkg themselves - taken when the
+ *                             update is accepted, and the .prx alone also at
+ *                             startup when /data/GoldHEN/plugins/hz120.prx is
+ *                             not there at all (main.c)
  *
  * REMOTE_BASE has to end in '/'. Change the branch here if the repo's default
  * branch ever moves off main. */
@@ -81,11 +84,19 @@
 #define REMOTE_GAMES_DIR     "games/"
 #define REMOTE_BUILD_DIR     "build/"
 
-/* One line in this file (an http:// or https:// URL ending in '/') replaces
- * REMOTE_BASE for everything above: a mirror of the repo, or a folder on the
- * PC served for a test of the update prompt without publishing a release.
- * Missing, empty or malformed = the GitHub base is used, nothing else changes.
- * remote.c, remote_base() reads it once per run. */
+/* Where the app fetches from is one switch, and it is a text file on the
+ * console: /data/hz120/remote.txt. One line, either
+ *
+ *     github                                     the repo (REMOTE_BASE above)
+ *     http://192.168.1.50:8080/                  a mirror of it, or a folder
+ *                                                served off a PC (python -m
+ *                                                http.server in the repo root)
+ *
+ * The URL has to be a full http:// or https:// base ending in '/'; it replaces
+ * REMOTE_BASE for the index, the presets, the manifest and both downloads.
+ * Missing file, empty file, or a line that is neither = GitHub. Blank lines
+ * and '#' comments are skipped, so the file can keep its own note. remote.c,
+ * remote_base() reads it once per run and logs which base it took. */
 #define REMOTE_OVERRIDE CFG_DIR "/remote.txt"
 
 /* Network timeouts, microseconds (sceHttpSetConnectTimeOut and friends): the

@@ -193,7 +193,7 @@ hands a fake-SELF back *decrypted*, so `SIZE`/`RETR` (and any client that lists
 it afterwards) report an unpacked ELF - 115,056 bytes instead of the 92,224 that
 were written. `LIST` shows the real on-disk size and the console loads the file
 correctly; the plugin's own log (`/data/hz120/hz120-<TITLE_ID>.log`, line 1:
-`plugin_load 1.0.5 ...`) is the proof of what actually ran.
+`plugin_load 1.0.4 ...`) is the proof of what actually ran.
 
 The mode has to be right, though: GoldHEN's plugins loader opens the prx with an
 access check, and a file **without the execute bit** is refused with
@@ -220,7 +220,11 @@ to step it down (OFF / 30 / 40 / 60 / 120 fps), **O** to exit.
 That is the whole setup: the app writes `/data/hz120/<TITLE_ID>.ini` and the
 title's line in `/data/GoldHEN/plugins.ini`. The top bar shows `PLUGIN OK` when
 `/data/GoldHEN/plugins/hz120.prx` is in place - `PLUGIN MISSING` in red means
-step 1 has not been done.
+step 1 has not been done. In that case the app fetches the plugin itself at
+startup (the `build/hz120.prx` the repo's manifest names, sha256 checked, written
+0777 - the mode GoldHEN's loader needs) and the message line says `PLUGIN 1.0.4
+INSTALLED FROM THE REPO`; it needs a network, and only when the file is not
+there at all.
 
 A card whose game has a measured `.ini` in [games/](games/README.md) shows a
 teal **`PRESET`** tag (grey **`PRESET OK`** when the card already is that
@@ -234,16 +238,37 @@ screen after loading asks `UPDATE AVAILABLE - (X) UPDATE NOW / (O) NOT NOW`;
 **X** downloads the plugin and the package, checks both against the sizes and
 sha256 in the manifest, replaces `/data/GoldHEN/plugins/hz120.prx` (chmod'ed to
 `0777` as it is written - the mode the loader needs) and puts the `.pkg` in
-`/data/pkg/` - the screen then says `PLUGIN UPDATED - APP IN /DATA/PKG`
-and installing it is **Settings -> Package Installer**, like any other package
-(the app never installs itself; [docs/remote.md](docs/remote.md) has the three
-measured reasons). **O** leaves the offer for the next start (the header keeps
-an `UPDATE n.n.n` chip for the session).
+`/data/pkg/`. The result panel then says `PLUGIN UPDATED - APP IN /DATA/PKG`,
+`CLOSE THE APP, THEN INSTALL THE NEW APP` / `SETTINGS > PACKAGE INSTALLER`, and
+offers **(X) CONTINUE** (back to the grid, the message line repeats the step)
+or **(O) EXIT** (closes the app, ready for the installer). Installing the
+package is **Settings -> Package Installer**, like any other package (the app
+never installs itself; [docs/remote.md](docs/remote.md) has the three measured
+reasons). **O** on the offer itself leaves it for the next start (the header
+keeps an `UPDATE n.n.n` chip for the session).
 
 The list is read when the app starts, so a game installed while the app is
 sitting in the background appears after closing (**O**) and reopening it. The
 grid holds 512 titles; if a library ever fills that, the message line says
 `LIST FULL: n TITLES, m LEFT OUT` instead of leaving the rest out quietly.
+
+#### Where the app downloads from: `/data/hz120/remote.txt`
+
+Presets (Triangle), the plugin restore and the update all come from GitHub by
+default. To fetch from somewhere else instead - a mirror, or the repo folder
+served off a PC with `python -m http.server` - put one line in
+`/data/hz120/remote.txt`:
+
+```
+github                          the repo (the default; deleting the file does the same)
+http://192.168.1.50:8080/       your own server, URL ending in '/'
+```
+
+The file is read at every start, so switching is a one-line edit (FTP it, or
+`tools/deploy.py`); the klog says which base it took
+(`remote: base: GitHub …` / `remote: base from /data/hz120/remote.txt: …`).
+[docs/remote.md](docs/remote.md) has the details, including how to walk the
+update flow against your own copy with a fake `version=`.
 
 ### 4. Start the game
 
@@ -340,8 +365,8 @@ python tools\mkgames.py    # games/index.txt from the games/ folders, for the PR
   and FTP details
 - [docs/ui.md](docs/ui.md) - the app's design: cards, header chips, colours
 - [docs/remote.md](docs/remote.md) - the two HTTPS features: the `PRESET` tag and
-  Triangle, the `build/` manifest and the startup update prompt, what they do
-  not protect against
+  Triangle, the `build/` manifest and the startup update prompt, `remote.txt`
+  (GitHub or your own server), what they do not protect against
 
 ---
 
