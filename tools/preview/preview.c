@@ -15,6 +15,7 @@
 #include "gfx.h"
 #include "host.h"
 #include "icon.h"
+#include "order.h"
 #include "ui.h"
 
 #define N_TITLES 27
@@ -48,6 +49,26 @@ static Title g_list[N_TITLES] = {
 	{ "TEST00017", "Resident Evil 2", 0, 0, 0, 0, 0 },
 	{ "TEST00018", "Doom Eternal", 1, 0, 0x71CC4D27u, 1, 1 },
 };
+
+/* A full library - as many titles as the grid can hold - for the page-pill
+ * strip to prove itself on: STORE_MAX_TITLES cards are 43 pages, far more
+ * pills than fit between the message and the "PAGE x / y" label. */
+static Title g_full[STORE_MAX_TITLES];
+
+static void make_full(void)
+{
+	int i;
+
+	for (i = 0; i < STORE_MAX_TITLES; i++) {
+		snprintf(g_full[i].tid, sizeof(g_full[i].tid), "CUSA%05d", 10000 + i);
+		snprintf(g_full[i].name, sizeof(g_full[i].name), "Installed Game %d", i + 1);
+		g_full[i].hz120 = 0;
+		g_full[i].cap = 0;
+		g_full[i].trust = 0;
+		g_full[i].ini_found = 0;
+		g_full[i].in_plugins = 0;
+	}
+}
 
 /* which of the titles get a real (or generated) icon tile */
 #define N_ICONS 9
@@ -86,6 +107,108 @@ static void load_icons(void)
 	}
 }
 
+/* ---- the A-Z order (order.c, the function store_load() sorts with) -------- */
+
+/* The consoles' titles come out of a directory read in no useful order, so the
+ * app sorts them A to Z by the name the card shows. order_cmp() is the rule;
+ * it runs here on the host, every time the preview is built, because a broken
+ * comparison cannot be seen in a picture: a table of cases for the folding,
+ * then 27 real names through the same insertion sort store_load() uses, then
+ * the result written to logs/preview_order.txt to be read. Returns 0 when
+ * everything holds; anything else is the case that did not. */
+
+static const struct {
+	const char *a, *b;       /* the two names, as the cards would show them */
+	const char *ta, *tb;     /* their title ids */
+	int         sign;        /* the sign order_cmp() has to return */
+} k_order[] = {
+	{ "Apollo Save Tool", "Bloodborne", "CUSA00001", "CUSA00002", -1 },
+	{ "Zelda", "apple", "CUSA00001", "CUSA00002", 1 },            /* case does not count */
+	{ "[PROTOTYPE2]", "Apollo Save Tool", "CUSA00001", "CUSA00002", 1 },  /* nor '[' */
+	{ "God of War", "Godzilla", "CUSA00001", "CUSA00002", -1 },   /* nor spaces */
+	{ "13 Sentinels", "3D Dot Game Heroes", "CUSA00001", "CUSA00002", -1 },
+	{ "3D Dot Game Heroes", "Assassin's Creed", "CUSA00001", "CUSA00002", -1 },
+	{ "Nioh 2", "Nioh2", "CUSA00009", "CUSA00001", -1 },          /* written form... */
+	{ "Doom", "doom", "CUSA00001", "CUSA00002", -1 },             /* ...then the id */
+	{ "The Last of Us Part II", "Tekken 7", "CUSA00001", "CUSA00002", 1 },
+	{ "", "Bloodborne", "CUSA00003", "CUSA00001", 1 },            /* no name: the id */
+};
+
+static void mk_title(Title *t, const char *tid, const char *name)
+{
+	memset(t, 0, sizeof(*t));
+	snprintf(t->tid, sizeof(t->tid), "%s", tid);
+	snprintf(t->name, sizeof(t->name), "%s", name);
+}
+
+/* store_load()'s insertion sort, over order_cmp() */
+static void sort_titles(Title *list, int n)
+{
+	int i;
+
+	for (i = 1; i < n; i++) {
+		Title t = list[i];
+		int   j = i - 1;
+
+		while (j >= 0 && order_cmp(&list[j], &t) > 0) {
+			list[j + 1] = list[j];
+			j--;
+		}
+		list[j + 1] = t;
+	}
+}
+
+static int order_check(void)
+{
+	static Title sorted[N_TITLES];
+	Title        a, b;
+	char         out[2048];
+	int          i, j, o = 0;
+
+	for (i = 0; i < (int)(sizeof(k_order) / sizeof(k_order[0])); i++) {
+		int r;
+
+		mk_title(&a, k_order[i].ta, k_order[i].a);
+		mk_title(&b, k_order[i].tb, k_order[i].b);
+		r = order_cmp(&a, &b);
+		if ((r > 0) - (r < 0) != k_order[i].sign)
+			return 1 + i;                 /* the case that failed */
+	}
+
+	for (i = 0; i < N_TITLES; i++)
+		sorted[i] = g_list[i];
+	sort_titles(sorted, N_TITLES);
+	/* strictly increasing: the 27 names are all different ... */
+	for (i = 1; i < N_TITLES; i++) {
+		if (order_cmp(&sorted[i - 1], &sorted[i]) >= 0)
+			return 50 + i;
+	}
+	/* ... and the sort kept every one of them: same tids, new order */
+	for (i = 0; i < N_TITLES; i++) {
+		int found = 0;
+
+		for (j = 0; j < N_TITLES; j++)
+			if (strcmp(sorted[i].tid, g_list[j].tid) == 0) {
+				found = 1;
+				break;
+			}
+		if (!found)
+			return 90;
+	}
+
+	for (i = 0; i < N_TITLES; i++) {
+		int k = snprintf(out + o, sizeof(out) - (size_t)o, "%d  %s  [%s]\n",
+		                 i + 1, sorted[i].name, sorted[i].tid);
+
+		if (k <= 0 || (size_t)(o + k) >= sizeof(out))
+			return 95;
+		o += k;
+	}
+	if (host_write_file("logs/preview_order.txt", out, (unsigned)o) != 0)
+		return 96;
+	return 0;
+}
+
 static int write_ppm(const char *path)
 {
 	char hdr[32];
@@ -118,6 +241,14 @@ int preview_main(void)
 
 	load_icons();
 
+	/* the app hands ui_draw() a list already A to Z (store_load sorts it);
+	 * the 27 titles above are written in title-id order so that sorting
+	 * them here is a real run of the rule, not a list that was A-Z to
+	 * begin with - and order_check() fails the build's run if it is not */
+	if (order_check() != 0)
+		return 1;
+	sort_titles(g_list, N_TITLES);
+
 	snprintf(msg, sizeof(msg), "%s: CAP 60 FPS - SAVED", g_list[0].tid);
 	ui_draw((uint8_t *)g_fb, g_list, N_TITLES, 0, &env, msg);
 	write_ppm("logs/preview1.ppm");
@@ -131,6 +262,16 @@ int preview_main(void)
 	snprintf(msg, sizeof(msg), "NO TITLES FOUND");
 	ui_draw((uint8_t *)g_fb, g_list, 0, 0, &env, "");
 	write_ppm("logs/preview3.ppm");
+
+	/* the ceiling itself: a full list, the last page of it, and the message
+	 * main.c puts up when store_load() had to leave titles out */
+	env.has_edid = 1;
+	env.prx = 1;
+	env.goldhen = 0x11000000u;
+	make_full();
+	snprintf(msg, sizeof(msg), "LIST FULL: %d TITLES, 100 LEFT OUT", STORE_MAX_TITLES);
+	ui_draw((uint8_t *)g_fb, g_full, STORE_MAX_TITLES, STORE_MAX_TITLES - 1, &env, msg);
+	write_ppm("logs/preview4.ppm");
 
 	return 0;
 }

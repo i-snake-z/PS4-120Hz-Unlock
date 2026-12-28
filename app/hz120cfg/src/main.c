@@ -246,7 +246,7 @@ int main(void)
 	static Title list[STORE_MAX_TITLES];
 	Env          env;
 	char         msg[96];
-	int          n, sel = 0, index = 0, dirty = 1, loaded = -1;
+	int          n, sel = 0, index = 0, dirty = 1, loaded = -1, dropped = 0;
 	uint32_t     prev = 0;
 	int64_t      flip_arg = 1;
 
@@ -263,7 +263,7 @@ int main(void)
 		int                     had = gh_jailbreak(&jb);
 
 		LOGI("credential window: %d", had);
-		n = store_load(list, STORE_MAX_TITLES);
+		n = store_load(list, STORE_MAX_TITLES, &dropped);
 		env.prx = store_prx_present();
 		if (had)
 			gh_unjailbreak(&jb);
@@ -272,6 +272,11 @@ int main(void)
 	if (n < 0) {
 		snprintf(msg, sizeof(msg), "CANNOT LIST TITLES");
 		n = 0;
+	} else if (dropped > 0) {
+		/* store_load() only counts titles into `dropped` when they did not
+		 * fit: say so, instead of letting the grid look like the whole
+		 * library (it is the one way a game can be installed and not here) */
+		snprintf(msg, sizeof(msg), "LIST FULL: %d TITLES, %d LEFT OUT", n, dropped);
 	}
 	/* the app offers five caps (off / 30 / 40 / 60 / 120): an ini written by
 	 * hand or by an older build may hold any 20..120 - snap it to the nearest

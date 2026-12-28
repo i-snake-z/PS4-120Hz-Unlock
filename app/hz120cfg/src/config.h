@@ -31,7 +31,7 @@
 #define APP_NAME    "hz120cfg"   /* internal id: log tag, dmem name */
 #define APP_VERSION HZ120_VERSION /* common/hzver.h: the release, same one the plugin
                                    * logs; the .pkg's own number is VERSION in the
-                                   * Makefile (01.02) - bump both together */
+                                   * Makefile (01.03) - bump both together */
 
 /* The grid lists games, not everything installed. store.c leaves a title out
  * when it is not a retail one: the title id is not CUSA and the content id in
@@ -161,6 +161,11 @@
 #define CHIP_DOT_GAP  12
 #define CHIP_GAP      14
 #define PILL_H        36
+
+/* Page pills in the message line (ui.c, draw_status): one per page while they
+ * fit, and a window of this many around the current page after that. 20 pills
+ * are 19 * 34 + 26 = 672 px, clear of the message and the "PAGE x / y" label. */
+#define PILL_MAX      20
 
 /* card internals, relative to the card's top left corner */
 #define TILE_ICON_X    14

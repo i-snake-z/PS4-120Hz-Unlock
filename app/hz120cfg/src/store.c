@@ -9,9 +9,10 @@
 
 #include "config.h"
 #include "log.h"
+#include "order.h"
 #include "store.h"
 
-#define INI_MAX 32768
+#define INI_MAX 65536
 
 /* ------------------------------------------------------------------ io --- */
 
@@ -394,6 +395,14 @@ static int plugins_edit(const char *tid, int want)
 		buf[0] = 0;
 		n = 0;
 	}
+	/* file_read stops one byte short of INI_MAX: that many bytes means the
+	 * rest of the file is not in the copy, and rewriting it from there would
+	 * cut the tail off a file that is not ours alone. Nothing to change,
+	 * then - a failure the caller reports instead of a silent truncation. */
+	if (n >= INI_MAX - 1) {
+		LOGE("%s is bigger than %d bytes - not editing it", PLUGINS_INI, INI_MAX - 1);
+		return -1;
+	}
 	snprintf(head, sizeof(head), "[%s]", tid);
 
 	/* pass 1: where the section is, and what it holds today */
@@ -487,7 +496,9 @@ static int plugins_edit(const char *tid, int want)
 
 /* ------------------------------------------------------------ the list --- */
 
-/* 1 = added, 0 = already listed / no room, -1 = homebrew, left out. */
+/* 1 = added, 0 = already listed, -1 = homebrew (left out), -2 = the list is
+ * full - the two "nothing happened" cases have to be told apart, or a title
+ * that did not fit looks exactly like a title that was already there. */
 static int add_title(Title *list, int *n, int max, const char *tid, const char *plugins)
 {
 	char        path[128], buf[512], cid[64];
@@ -500,7 +511,7 @@ static int add_title(Title *list, int *n, int max, const char *tid, const char *
 			return 0;
 	}
 	if (*n >= max)
-		return 0;
+		return -2;
 
 	hzcfg_default(&cfg);
 	snprintf(path, sizeof(path), CFG_DIR "/%s.ini", tid);
@@ -531,14 +542,16 @@ static int add_title(Title *list, int *n, int max, const char *tid, const char *
 	return 1;
 }
 
-int store_load(Title *list, int max)
+int store_load(Title *list, int max, int *dropped)
 {
 	static char      plugins[INI_MAX];
 	DIR             *d;
 	struct dirent   *de;
 	long             pn;
-	int              n = 0, scanned = 0, hidden = 0;
+	int              n = 0, scanned = 0, hidden = 0, full = 0;
 
+	if (dropped != NULL)
+		*dropped = 0;
 	pn = file_read(PLUGINS_INI, plugins, INI_MAX);
 	if (pn < 0) {
 		plugins[0] = 0;
@@ -549,9 +562,15 @@ int store_load(Title *list, int max)
 	if (d != NULL) {
 		scanned = 1;
 		while ((de = readdir(d)) != NULL) {
-			if (tid_ok(de->d_name) &&
-			    add_title(list, &n, max, de->d_name, plugins) < 0)
+			int r;
+
+			if (!tid_ok(de->d_name))
+				continue;
+			r = add_title(list, &n, max, de->d_name, plugins);
+			if (r == -1)
 				hidden++;
+			else if (r == -2)
+				full++;
 		}
 		closedir(d);
 	}
@@ -568,20 +587,30 @@ int store_load(Title *list, int max)
 				continue;
 			memcpy(tid, de->d_name, l - 4);
 			tid[l - 4] = 0;
-			if (tid_ok(tid))
-				(void)add_title(list, &n, max, tid, plugins);
+			if (tid_ok(tid) && add_title(list, &n, max, tid, plugins) == -2)
+				full++;
 		}
 		closedir(d);
 	}
 	if (!scanned)
 		return -1;
+	/* the only case in which the grid is not the whole library: say it in the
+	 * log and, through *dropped, on the message line (main.c) */
+	if (dropped != NULL)
+		*dropped = full;
+	if (full > 0)
+		LOGE("store: list FULL at %d titles - %d installed title(s) not shown, raise STORE_MAX_TITLES",
+		     n, full);
 
-	/* sort by title id (insertion sort, the list is small) */
+	/* A to Z by the name on the card, not by title id (order.c: case,
+	 * spaces and punctuation folded away; the title id as the last tie-break
+	 * so the order never depends on the readdir order this list came in).
+	 * Insertion sort: the list is at most STORE_MAX_TITLES long. */
 	for (int i = 1; i < n; i++) {
 		Title t = list[i];
 		int   j = i - 1;
 
-		while (j >= 0 && strcmp(list[j].tid, t.tid) > 0) {
+		while (j >= 0 && order_cmp(&list[j], &t) > 0) {
 			list[j + 1] = list[j];
 			j--;
 		}

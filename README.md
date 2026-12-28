@@ -191,14 +191,19 @@ Copy `IV0000-HZCF00001_00-HZ120CFG00000000.pkg` to the console (a USB stick, or
 ### 3. Enable your games
 
 Open **PS4 120Hz Unlock**. The grid lists the games installed on the console
-(homebrew is left out). Move with the d-pad, press **X** on a game to turn 120 Hz
-on for it, **R1** to step the frame-rate cap up and **L1** to step it down
-(OFF / 30 / 40 / 60 / 120 fps), **O** to exit.
+(homebrew is left out), A to Z by name. Move with the d-pad, press **X** on a
+game to turn 120 Hz on for it, **R1** to step the frame-rate cap up and **L1**
+to step it down (OFF / 30 / 40 / 60 / 120 fps), **O** to exit.
 
 That is the whole setup: the app writes `/data/hz120/<TITLE_ID>.ini` and the
 title's line in `/data/GoldHEN/plugins.ini`. The top bar shows `PLUGIN OK` when
 `/data/GoldHEN/plugins/hz120.prx` is in place - `PLUGIN MISSING` in red means
 step 1 has not been done.
+
+The list is read when the app starts, so a game installed while the app is
+sitting in the background appears after closing (**O**) and reopening it. The
+grid holds 512 titles; if a library ever fills that, the message line says
+`LIST FULL: n TITLES, m LEFT OUT` instead of leaving the rest out quietly.
 
 ### 4. Start the game
 

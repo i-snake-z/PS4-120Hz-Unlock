@@ -365,11 +365,25 @@ static void draw_status(uint8_t *fb, const char *msg, int n, int sel)
 		gfx_text(fb, LAY_MARGIN_X, y, FONT_S, msg, COL_ACCENT_TX);
 
 	if (npages > 1) {
-		int sp = 34, i;
-		int cx = FB_WIDTH / 2 - (npages - 1) * sp / 2;
+		int sp = 34, i, first = 0, count = npages, cx;
 
-		for (i = 0; i < npages; i++) {
-			if (i == page)
+		/* One pill per page stops fitting quickly: a full list of 512 titles
+		 * is 43 pages and 42 gaps of 34 px is 1,450 px, which runs into the
+		 * message on the left and the "PAGE x / y" label on the right. Past
+		 * PILL_MAX pages the strip is a window of PILL_MAX pills around the
+		 * current page instead - the label still says exactly where it is. */
+		if (npages > PILL_MAX) {
+			count = PILL_MAX;
+			first = page - PILL_MAX / 2;
+			if (first < 0)
+				first = 0;
+			if (first > npages - PILL_MAX)
+				first = npages - PILL_MAX;
+		}
+		cx = FB_WIDTH / 2 - (count - 1) * sp / 2;
+
+		for (i = 0; i < count; i++) {
+			if (first + i == page)
 				gfx_round_rect(fb, cx + i * sp - 13, cy - 5, 26, 10, 5, COL_ACCENT_TX);
 			else
 				gfx_circle(fb, cx + i * sp, cy, 4, gfx_mix(COL_DIM, bg_col(cy), 90));

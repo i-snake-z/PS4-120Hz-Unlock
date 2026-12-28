@@ -13,6 +13,10 @@ without an icon exercise the letter-tile fallback.
 Output: logs/preview1.png (cursor on the first card + a message)
         logs/preview2.png (second page, no message)
         logs/preview3.png (nothing found, TV/plugin unknown)
+        logs/preview4.png (a full list of STORE_MAX_TITLES cards, last page)
+        logs/preview_order.txt (the preview's titles sorted the way the app
+        sorts them - order.c is compiled into this build and checks itself
+        against a table of cases first, exiting non-zero if the rule breaks)
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ ICONS = ROOT / "logs" / "preview_icons"
 REF = ROOT / "logs" / "ref" / "games.jpg"
 
 SOURCES = [APP / "font.c", APP / "gfx.c", APP / "padart.c", APP / "ui.c",
-           PREVIEW / "host.c", PREVIEW / "preview.c"]
+           APP / "order.c", PREVIEW / "host.c", PREVIEW / "preview.c"]
 
 CFG = (APP / "config.h").read_text()
 
@@ -162,7 +166,7 @@ def main() -> int:
 
     from PIL import Image
 
-    for n in (1, 2, 3):
+    for n in (1, 2, 3, 4):
         ppm = ROOT / "logs" / f"preview{n}.ppm"
         if not ppm.exists():
             raise SystemExit(f"missing {ppm}")
@@ -172,6 +176,12 @@ def main() -> int:
         small = ROOT / "logs" / f"preview{n}_small.png"
         img.resize((1152, 648), Image.LANCZOS).save(small)
         print(f"  {out.name}: {img.size} -> {small.name}")
+
+    order = ROOT / "logs" / "preview_order.txt"
+    if not order.exists():
+        raise SystemExit(f"missing {order} - the order check in preview.c did not run")
+    rows = order.read_text().splitlines()
+    print(f"  {order.name}: {len(rows)} titles, {rows[0]!r} .. {rows[-1]!r}")
     return 0
 
 

@@ -36,6 +36,19 @@ quotes and dashes become their ASCII twin, and whatever has no ASCII form
 (`â„¢ Â® Â©`, CJK) is dropped - a literal `?` too. A title left with nothing shows
 its title id instead (`store.c`, `title_clean`).
 
+The grid is **A to Z by that name** (`order.c`, `order_cmp`), the way a player
+looks a game up - not the console's own order, which is the title id (`CUSA00001`
+... `CUSA20499`) and was what the list was sorted by before. The comparison
+folds away what nobody reads a list by: case, spaces and punctuation. So `God of
+War` sits before `Godzilla`, `[PROTOTYPE2]` is under P and not under `[`, and
+`13 Sentinels` comes before `3D Dot` (digits stay characters, before letters).
+Two names that fold to the same key fall back to how they are written
+(`Nioh 2` before `Nioh2`) and then to the title id, so the order never depends
+on the directory read it came in. A title with no name sorts by the title id the
+card shows instead. The rule is checked on the PC: `tools/preview/preview.c`
+compiles the same `order.c`, runs it over a table of cases and its 27 titles,
+and writes the result out as `logs/preview_order.txt` - `python tools/uipreview.py`.
+
 ---
 
 ## The header

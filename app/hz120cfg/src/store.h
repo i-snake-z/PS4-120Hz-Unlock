@@ -9,7 +9,12 @@
  * (common/hzcfg.h), so both always mean the same thing by a key.
  */
 
-#define STORE_MAX_TITLES 64
+/* Titles the grid can hold. 64 was the first number and it was a ceiling: a
+ * console with more games installed than that lost the rest without a word,
+ * in readdir order - so the titles that vanished looked random, and a game
+ * installed later was the one that fell off. 512 holds any real library; when
+ * it does fill up, store_load() and the message line say so. */
+#define STORE_MAX_TITLES 512
 #define STORE_NAME_LEN   44
 
 typedef struct {
@@ -23,10 +28,12 @@ typedef struct {
 } Title;
 
 /* Games installed on the console (plus any title that already has an ini or a
- * plugins.ini line), sorted by title id. Homebrew packages are left out unless
- * set up already - see STORE_HIDE_HOMEBREW in config.h. Returns the count, -1
- * if nothing could be read at all. */
-int store_load(Title *list, int max);
+ * plugins.ini line), A to Z by the name on the card (order_cmp in order.c).
+ * Homebrew packages are left out unless set up already - see
+ * STORE_HIDE_HOMEBREW in config.h. Returns the count, -1 if nothing could be
+ * read at all. *dropped (may be NULL) takes the number of titles that did not
+ * fit in `max` - 0 unless the list is really full. */
+int store_load(Title *list, int max, int *dropped);
 
 /* Write the title's ini and add/remove its plugins.ini line. `edid` goes in as
  * trust= (0 = leave it out). Creates /data/hz120 first if it is not there yet -
