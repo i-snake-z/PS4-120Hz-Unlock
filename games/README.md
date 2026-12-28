@@ -10,12 +10,14 @@ for each game, and the place to add the next title.
 | [`CUSA03173/`](CUSA03173/) | Bloodborne | `CUSA03173` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
 | [`CUSA20499/`](CUSA20499/) | Cuphead | `CUSA20499` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA13795/`](CUSA13795/) | Crash Team Racing Nitro-Fueled | `CUSA13795` | `hz120=1 cap=40` | - | locked at 40 fps, no patch |
+| [`CUSA07439/`](CUSA07439/) | DARK SOULS III: The Fire Fades Edition | `CUSA07439` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 | [`CUSA10484/`](CUSA10484/) | Dead Cells | `CUSA10484` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA57767/`](CUSA57767/) | God of War Sons of Sparta | `CUSA57767` | `hz120=1 cap=120` | - | runs between 90 and 120 fps, no patch |
 | [`CUSA27387/`](CUSA27387/) | Hades | `CUSA27387` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA13632/`](CUSA13632/) | Hollow Knight | `CUSA13632` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA39420/`](CUSA39420/) | Hollow Knight: Silksong | `CUSA39420` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 | `CUSA03041` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
-| [`CUSA12047/`](CUSA12047/) | Sekiro: Shadows Die Twice | `CUSA12047` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; locked at 40 fps, no patch |
+| [`CUSA12047/`](CUSA12047/) | Sekiro: Shadows Die Twice | `CUSA12047` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 
 ## Using one
 
