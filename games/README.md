@@ -9,6 +9,7 @@ for each game, and the place to add the next title.
 |---|---|---|---|---|---|
 | [`CUSA03173/`](CUSA03173/) | Bloodborne | `CUSA03173` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
 | [`CUSA20499/`](CUSA20499/) | Cuphead | `CUSA20499` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA13795/`](CUSA13795/) | Crash Team Racing Nitro-Fueled | `CUSA13795` | `hz120=1 cap=40` | - | locked at 40 fps, no patch |
 | [`CUSA13632/`](CUSA13632/) | Hollow Knight | `CUSA13632` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA39420/`](CUSA39420/) | Hollow Knight: Silksong | `CUSA39420` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 | `CUSA03041` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
