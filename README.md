@@ -393,6 +393,7 @@ folder - no FTP, no copy ([docs/remote.md](docs/remote.md)).
 | **Hollow Knight** | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Hollow Knight: Silksong** | `CUSA39420` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Red Dead Redemption 2** | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
+| **Sekiro: Shadows Die Twice** | `CUSA12047` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; locked at 40 fps on a 120 Hz output |
 
 More games welcome - send the name, its title ID (on the card in the app) and what
 you picked. The files for each of these rows, ready to copy to the console, are
