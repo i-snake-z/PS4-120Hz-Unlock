@@ -79,8 +79,8 @@ void ui_draw(uint8_t *fb, const Title *list, int n, int sel, const Env *e, const
  *                  files, and (X) UPDATE NOW / (O) NOT NOW
  *   UI_UPD_BUSY    a progress bar at `pct` per cent and `line` under it
  *                  ("DOWNLOADING PLUGIN  4096 / 90 KB")
- *   UI_UPD_RESULT  `line` as the outcome ("UPDATED TO 1.0.4 - RESTART"), the
- *                  hints (O) CONTINUE
+ *   UI_UPD_RESULT  `line` as the outcome ("PLUGIN UPDATED - APP IN /DATA/PKG"),
+ *                  the hints (O) CONTINUE
  *
  * `ver` is the version build/latest.txt named (Env.upd carries it too).
  */

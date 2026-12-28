@@ -52,7 +52,9 @@
 #define CFG_DIR         "/data/hz120"
 
 /* Where a downloaded build's package is put: the folder the console's own
- * Package Installer lists (the same place tools/push_pkg.py uploads to). */
+ * Package Installer lists (the same place tools/push_pkg.py uploads to). The
+ * app never installs it itself - main.c has what sceAppInstUtilAppInstallPkg()
+ * did to the installed title when it tried (docs/remote.md). */
 #define PKG_DIR         "/data/pkg"
 #define PKG_FILE        "IV0000-HZCF00001_00-HZ120CFG00000000.pkg"
 

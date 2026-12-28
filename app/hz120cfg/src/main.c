@@ -1,11 +1,9 @@
-#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
-#include <orbis/AppInstUtil.h>
 #include <orbis/Pad.h>
 #include <orbis/SystemService.h>
 #include <orbis/UserService.h>
@@ -311,6 +309,24 @@ static void preset_mark(Title *t, const Env *env)
 		t->preset = 2;
 }
 
+/*
+ * Why the app is never installed by the app itself (all of it measured on
+ * FW 11.00, klog kept in docs/remote.md):
+ *
+ *   - linking -lSceAppInstUtil and calling sceAppInstUtilInitialize() is a
+ *     fatal PRX_NOT_RESOLVED_FUNCTION (0xa0020101) - the import does not bind;
+ *   - loaded with sceKernelLoadStartModule + dlsym both functions do resolve
+ *     and sceAppInstUtilAppInstallPkg() runs, does MoveFile(/data/pkg/<pkg>,
+ *     /user/app/HZCF00001/app.pkg) - EXDEV (0x80020012) from /data, and
+ *   - from /user/app/HZCF00001 it "succeeds" and replaces app.pkg, but the
+ *     title then cannot be started at all: PfsMountGameData() = 0x8002000c.
+ *     A fake-signed homebrew package needs the Package Installer's own path.
+ *
+ * So the update downloads, verifies and stages: the plugin is replaced in
+ * place, the package is left in /data/pkg - the folder Settings -> Package
+ * Installer lists - and the screen says to install it from there.
+ */
+
 /* Copy `src` over `dst` in 64 KB blocks; 0 = all of it is there. Puts a
  * verified download where the app itself cannot write (the plugins folder, the
  * package installer's directory) while the credential window is open. */
@@ -344,12 +360,15 @@ static int file_copy(const char *src, const char *dst)
 
 /* The update the user accepted: the plugin first (small, straight over
  * /data/GoldHEN/plugins/hz120.prx), then the package - downloaded into
- * /data/hz120, verified, copied to /data/pkg and handed to the console's own
- * installer (sceAppInstUtilAppInstallPkg, inside the credential window). Both
- * downloads are size- and sha256-checked by remote_download() before anything
- * is written into place, so a failed one changes nothing. 0 = plugin in place,
- * installer took the package; `line` says what happened either way. */
-static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen)
+ * /data/hz120, verified, copied to /data/pkg where Settings -> Package
+ * Installer lists it. Neither file is handed to an installer: the paragraph
+ * above has what sceAppInstUtilAppInstallPkg() did. Both downloads are size-
+ * and sha256-checked by remote_download() before anything is written into
+ * place, so a failed one changes nothing. 0 = plugin replaced and the .pkg
+ * staged in /data/pkg; `line` is the result screen, `msg` the grid's message
+ * line after it. */
+static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen, char *msg,
+                          int msgn)
 {
 	struct jailbreak_backup jb;
 	char                     tmp[128], pkg[128];
@@ -368,6 +387,7 @@ static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen)
 	UPD_SHOW("DOWNLOADING PLUGIN", 0, "DOWNLOADING PLUGIN");
 	if (remote_download(b->prx, b->prx_size, b->prx_sha, tmp, upd_progress, u) != NET_OK) {
 		snprintf(line, (size_t)linen, "PLUGIN DOWNLOAD FAILED - NOTHING CHANGED");
+		snprintf(msg, (size_t)msgn, "%s", line);
 		return -1;
 	}
 	had = gh_jailbreak(&jb);
@@ -377,35 +397,41 @@ static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen)
 	remove(tmp);
 	if (r != 0) {
 		snprintf(line, (size_t)linen, "COULD NOT WRITE THE PLUGIN FILE");
+		snprintf(msg, (size_t)msgn, "%s", line);
 		return -1;
 	}
+	LOGI("plugin updated to %s (%s)", b->ver, HZ_PRX);
 
+	/* the app: verified download, then staged in the folder Settings ->
+	 * Package Installer lists. The app does not try to install it - the
+	 * paragraph above has what sceAppInstUtilAppInstallPkg() did to it. */
 	snprintf(tmp, sizeof(tmp), CFG_DIR "/update.pkg");
 	snprintf(pkg, sizeof(pkg), PKG_DIR "/" PKG_FILE);
 	UPD_SHOW("DOWNLOADING APP", 0, "DOWNLOADING APP");
 	if (remote_download(b->pkg, b->pkg_size, b->pkg_sha, tmp, upd_progress, u) != NET_OK) {
-		snprintf(line, (size_t)linen, "PLUGIN DONE - APP DOWNLOAD FAILED");
+		snprintf(line, (size_t)linen, "PLUGIN UPDATED - APP DOWNLOAD FAILED");
+		snprintf(msg, (size_t)msgn, "%s", line);
 		return -1;
 	}
 
-	UPD_SHOW("INSTALLING APP", 100, "INSTALLING APP");
+	UPD_SHOW("SAVING APP", 100, "SAVING APP TO /DATA/PKG");
 	had = gh_jailbreak(&jb);
 	(void)mkdir(PKG_DIR, 0777);
 	r = file_copy(tmp, pkg);
-	if (r == 0) {
-		int32_t ir = sceAppInstUtilInitialize();
-
-		r = ir < 0 ? (int)ir : (int)sceAppInstUtilAppInstallPkg(pkg, NULL);
-	}
 	if (had)
 		gh_unjailbreak(&jb);
 	remove(tmp);
 	if (r != 0) {
-		LOGE("app install = 0x%08X (%s)", r, pkg);
-		snprintf(line, (size_t)linen, "APP INSTALL REFUSED - PKG IN /DATA/PKG");
+		LOGE("cannot write %s", pkg);
+		snprintf(line, (size_t)linen, "PLUGIN UPDATED - CANNOT WRITE /DATA/PKG");
+		snprintf(msg, (size_t)msgn, "%s", line);
 		return -1;
 	}
-	snprintf(line, (size_t)linen, "UPDATED TO %s - RESTART THE APP", b->ver);
+	LOGI("app %s staged at %s (%ld bytes)", b->ver, pkg, b->pkg_size);
+
+	snprintf(line, (size_t)linen, "PLUGIN UPDATED - APP IN /DATA/PKG");
+	snprintf(msg, (size_t)msgn,
+	         "PRESS O, THEN SETTINGS > PACKAGE INSTALLER TO INSTALL THE APP");
 	return 0;
 #undef UPD_SHOW
 }
@@ -478,8 +504,8 @@ int main(void)
 	}
 
 	/* the update prompt: a newer build in the repo is offered every start until
-	 * it is taken - X installs, O leaves it for later (the header keeps the
-	 * yellow UPDATE chip for the rest of the session) */
+	 * it is taken - X downloads and stages, O leaves it for later (the header
+	 * keeps the yellow UPDATE chip for the rest of the session) */
 	if (upd_avail) {
 		Upd      u;
 		char     line[96];
@@ -505,7 +531,8 @@ int main(void)
 			u.index = &index;
 			u.flip = &flip_arg;
 			u.what = "";
-			(void)update_install(&u, &updb, line, (int)sizeof(line));
+			(void)update_install(&u, &updb, line, (int)sizeof(line), msg,
+			                     (int)sizeof(msg));
 			for (;;) {                 /* the result, until O or X */
 				ui_draw_update(g_fb[index], &env, updb.ver, UI_UPD_RESULT, 0, line);
 				(void)sceVideoOutSubmitFlip(g_vout, index, ORBIS_VIDEO_OUT_FLIP_VSYNC,
@@ -515,7 +542,6 @@ int main(void)
 				if (hit & (ORBIS_PAD_BUTTON_CIRCLE | ORBIS_PAD_BUTTON_CROSS))
 					break;
 			}
-			snprintf(msg, sizeof(msg), "%s", line);
 			env.prx = store_prx_present();
 		}
 		dirty = 1;

@@ -28,7 +28,7 @@ Slim); it is simply not tested on one here.
   [games/](games/README.md) carries a **`PRESET`** tag and **Triangle** applies
   the settings measured for it (stamping `trust=` for your TV), and at startup
   it checks `build/latest.txt` and **offers a newer build** - the plugin and
-  the app - with X, installing nothing unless you say yes
+  the app - with X, downloading nothing unless you say yes
   ([docs/remote.md](docs/remote.md)).
 
 **Both jobs are one plugin.** The 120 Hz switch *and* the frame-rate cap live in
@@ -188,6 +188,13 @@ curl.exe --ftp-method nocwd -T plugin\build\hz120.prx `
 GoldHEN's FTP server serves one client at a time and stops answering after a
 session: toggle it off/on in GoldHEN's settings before you retry.
 
+One thing not to worry about: the prx is a fake-SELF, and GoldHEN's FTP server
+hands a fake-SELF back *decrypted*, so `SIZE`/`RETR` (and any client that lists
+it afterwards) report an unpacked ELF - 115,056 bytes instead of the 92,224 that
+were written. `LIST` shows the real on-disk size and the console loads the file
+correctly; the plugin's own log (`/data/hz120/hz120-<TITLE_ID>.log`, line 1:
+`plugin_load 1.0.4 ...`) is the proof of what actually ran.
+
 ### 2. Install the app
 
 Copy `IV0000-HZCF00001_00-HZ120CFG00000000.pkg` to the console (a USB stick, or
@@ -216,8 +223,12 @@ a network there are simply no tags, and nothing else changes.
 When the repo's `build/latest.txt` names a newer version than the app, the first
 screen after loading asks `UPDATE AVAILABLE - (X) UPDATE NOW / (O) NOT NOW`;
 **X** downloads the plugin and the package, checks both against the sizes and
-sha256 in the manifest and installs them, **O** leaves it for the next start
-(the header keeps an `UPDATE n.n.n` chip for the session).
+sha256 in the manifest, replaces `/data/GoldHEN/plugins/hz120.prx` and puts the
+`.pkg` in `/data/pkg/` - the screen then says `PLUGIN UPDATED - APP IN /DATA/PKG`
+and installing it is **Settings -> Package Installer**, like any other package
+(the app never installs itself; [docs/remote.md](docs/remote.md) has the three
+measured reasons). **O** leaves the offer for the next start (the header keeps
+an `UPDATE n.n.n` chip for the session).
 
 The list is read when the app starts, so a game installed while the app is
 sitting in the background appears after closing (**O**) and reopening it. The

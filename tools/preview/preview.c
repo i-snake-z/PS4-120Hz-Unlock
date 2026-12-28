@@ -338,7 +338,7 @@ int preview_main(void)
 	               "DOWNLOADING APP  4096 / 6464 KB");
 	write_ppm("logs/preview6.ppm");
 	ui_draw_update((uint8_t *)g_fb, &env, "1.0.4", UI_UPD_RESULT, 0,
-	               "UPDATED TO 1.0.4 - RESTART THE APP");
+	               "PLUGIN UPDATED - APP IN /DATA/PKG");
 	write_ppm("logs/preview7.ppm");
 	env.upd[0] = 0;
 

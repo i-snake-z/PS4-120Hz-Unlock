@@ -20,10 +20,14 @@ CONTENT_ID  := IV0000-HZCF00001_00-HZ120CFG00000000
 #   SceNet / SceSsl / SceHttp / SceSysmodule: the two HTTPS features (net.c) -
 #   the preset index and the update manifest come off GitHub's raw files, and
 #   the sysmodules have to be loaded before sceNetInit/sceSslInit/sceHttpInit.
-#   SceAppInstUtil: installing the downloaded .pkg (update prompt, main.c).
+#   SceAppInstUtil is deliberately NOT linked: on FW 11.00 the linked import of
+#   sceAppInstUtilInitialize resolved to nothing and the first call killed the
+#   app (PRX_NOT_RESOLVED_FUNCTION) - and the app never installs its own .pkg
+#   anyway: it stages it in /data/pkg for Settings -> Package Installer
+#   (the three attempts are in docs/remote.md).
 LIBS        := -lc -lkernel -lSceVideoOut -lScePad -lSceUserService \
                -lSceSystemService -lSceAvSetting \
-               -lSceNet -lSceSsl -lSceHttp -lSceSysmodule -lSceAppInstUtil
+               -lSceNet -lSceSsl -lSceHttp -lSceSysmodule
 
 # User modules that must sit beside eboot.bin inside the package (the kernel
 # refuses to exec without them and the console reports that as "the data is

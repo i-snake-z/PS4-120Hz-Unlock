@@ -85,7 +85,7 @@ prx_size=92224
 prx_sha256=dcd499e7db89c7acf8e345537482436b66ef89555afc4a49e4f386b462eb1a31
 pkg=IV0000-HZCF00001_00-HZ120CFG00000000.pkg
 pkg_size=6619136
-pkg_sha256=568c891a0eae694062ecebf54893ead8fdab379aed73b8278e9f899c5adf9f9b
+pkg_sha256=cedda6d225a94f7525c265596643d671b4b1f4cb02a66ebb99efc8081a5d359a
 ```
 
 At startup, after the grid is already on screen (`main.c`):
@@ -109,18 +109,40 @@ At startup, after the grid is already on screen (`main.c`):
      panel is up (one redraw per 64 KB block), **size and sha256 are checked
      against the manifest**, and only then is it copied over
      `/data/GoldHEN/plugins/hz120.prx` (inside the GoldHEN credential window,
-     like every other write to `/data/GoldHEN`).
+     like every other write to `/data/GoldHEN`). The klog says
+     `plugin updated to 1.0.4 (/data/GoldHEN/plugins/hz120.prx)`.
    - `build/<pkg>` is downloaded into `/data/hz120/update.pkg` the same way,
-     verified the same way, copied to `/data/pkg/IV0000-….pkg` (the folder the
-     console's Package Installer lists) and handed to
-     `sceAppInstUtilAppInstallPkg()` - also inside the credential window.
-   - The result screen says `UPDATED TO 1.0.4 - RESTART THE APP`, or why not
-     (`PLUGIN DOWNLOAD FAILED - NOTHING CHANGED`, `APP INSTALL REFUSED - PKG IN
-     /DATA/PKG`, …). A file that fails its size or hash test is deleted and
-     **nothing is replaced**.
+     verified the same way, and copied to `/data/pkg/IV0000-….pkg` - the folder
+     Settings -> Package Installer lists (`app 1.0.4 staged at …`). The app does
+     **not** install it: see "Why the app never installs itself" below.
+   - The result screen says `PLUGIN UPDATED - APP IN /DATA/PKG`, and after
+     **O** the grid's message line carries the next step:
+     `PRESS O, THEN SETTINGS > PACKAGE INSTALLER TO INSTALL THE APP`. A failure
+     leaves its own line instead: `PLUGIN DOWNLOAD FAILED - NOTHING CHANGED`,
+     `COULD NOT WRITE THE PLUGIN FILE`, `PLUGIN UPDATED - APP DOWNLOAD FAILED`,
+     `PLUGIN UPDATED - CANNOT WRITE /DATA/PKG`. A file that fails its size or
+     hash test is deleted and **nothing is replaced**.
 
 `build/latest.txt` is the only thing the prompt trusts for "is there something
 newer"; the sha256 protects the transfer (see the next section).
+
+### Why the app never installs itself
+
+`sceAppInstUtilAppInstallPkg()` was tried on FW 11.00 and lost three times; the
+lines below are from the klog captures taken while it ran (`logs/` holds them on
+the machine that tested it - it is not tracked):
+
+| attempt | what the console did |
+|---|---|
+| link `-lSceAppInstUtil`, call `sceAppInstUtilInitialize()` from `main()` | the import never binds - the title dies before its first frame: `exception: 0xa0020101 (PRX_NOT_RESOLVED_FUNCTION)` |
+| `sceKernelLoadStartModule("libSceAppInstUtil.sprx")` + `sceKernelDlsym` (both symbols resolve: `Initialize=0x80088acd0 InstallPkg=0x80088b110`), then `sceAppInstUtilAppInstallPkg("/data/pkg/IV0000-….pkg")` | `MoveFile(/data/pkg/IV0000-….pkg,/user/app/HZCF00001/app.pkg) ret = 80020012` - EXDEV, the installer moves the package into the app's own folder on another mount: `app install = 0x80020012` |
+| the same call after copying the package to `/user/app/HZCF00001/update.pkg` | the install reports success, and the title never starts again: `PfsMountGameData() ret = 0x8002000c` on every launch (`launchApp: LNC_ISOK::0x8002000c`) |
+
+A fake-signed homebrew package only goes in through the console's own Package
+Installer (the `sceAppInstaller::AppInstallApp` background task that screen
+queues). So the update stops at staging: the plugin is replaced in place and the
+`.pkg` is put where that screen lists it - a file copy the app can do and has
+done, not an install it cannot.
 
 ---
 
@@ -136,11 +158,12 @@ newer"; the sha256 protects the transfer (see the next section).
   problems, **not** a defence against someone who can rewrite the repo or
   impersonate GitHub on your network. If that matters to you: do not press X -
   the build is public on GitHub and can be installed by hand.
-- **The app can only replace the app while it is running.** The package
-  installer needs the running copy gone before the new one is complete; the
-  message says "RESTART THE APP" because that is what the console expects next.
-  If `sceAppInstUtilAppInstallPkg` is refused, the `.pkg` is still in
-  `/data/pkg` and Package Installer (Settings -> Package Installer) installs it.
+- **The app never installs itself.** It can replace its own plugin but not its
+  own package: `sceAppInstUtilAppInstallPkg()` either fails (`0x80020012`, EXDEV)
+  or "succeeds" into a title that no longer starts (`PfsMountGameData() =
+  0x8002000c`) - see "Why the app never installs itself" above. So **X** leaves
+  the new plugin in place and the `.pkg` in `/data/pkg`; installing it is
+  Settings -> Package Installer, the same screen a USB stick install uses.
 - **The plugin update takes effect at the next game launch** - GoldHEN loads
   `hz120.prx` when a game starts.
 - The app is single threaded, so a slow or absent network is a wait, not a
@@ -182,13 +205,17 @@ https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/build/IV0000-H
 
 ```
 net: load NET   = 0x00000000      the three sysmodules, then the contexts
-net: ready (mem 1, ssl 2, http 3)
-remote: index: 5 preset(s) of 412 bytes
-remote: latest is 1.0.4, this build is 1.0.4 (prx 92224 B, pkg 6619136 B)
+net: ready (mem 3001, ssl 2, http 2)
+remote: base from /data/hz120/remote.txt: http://…   only when that file is used
+remote: index: 5 preset(s) of 450 bytes
+remote: latest is 1.0.4, this build is 1.0.3 (prx 92224 B, pkg 6619136 B)
 remote: CUSA03173: hz120=1 cap=40 (396 bytes)          Triangle
 remote: hz120.prx: 92224 bytes, sha256 verified          X on the prompt
+remote: IV0000-…pkg: 6619136 bytes, sha256 verified      X on the prompt
 net: TLS verify 0x… - accepted                           when a chain fails
-app install = 0x80…  (/data/pkg/IV0000-…pkg)             if the installer says no
+plugin updated to 1.0.4 (/data/GoldHEN/plugins/hz120.prx)
+app 1.0.4 staged at /data/pkg/IV0000-…pkg (6619136 bytes)
+cannot write /data/pkg/IV0000-…pkg                       only when the copy fails
 ```
 
 ---

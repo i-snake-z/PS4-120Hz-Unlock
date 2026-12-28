@@ -215,7 +215,7 @@ glass, halo and 3 px frame, one size up (1040x400). Three states:
 |---|---|
 | `UI_UPD_OFFER` | `UPDATE AVAILABLE`, `THIS BUILD 1.0.3 -> 1.0.4`, `PLUGIN hz120.prx + APP .pkg`, `(X) UPDATE NOW  (O) NOT NOW`, a `FROM GITHUB - SHA256 CHECKED BEFORE INSTALL` footnote |
 | `UI_UPD_BUSY` | the same heading and versions, the line under the bar (`DOWNLOADING PLUGIN  4096 / 90 KB`), the percentage at the right end of the bar's row, and a 720x22 pill bar filled teal-to-accent |
-| `UI_UPD_RESULT` | the outcome in `FONT_M` (`UPDATED TO 1.0.4 - RESTART THE APP`) and `(O) CONTINUE` |
+| `UI_UPD_RESULT` | the outcome in `FONT_M` (`PLUGIN UPDATED - APP IN /DATA/PKG`) and `(O) CONTINUE` - the grid's message line behind it then says `PRESS O, THEN SETTINGS > PACKAGE INSTALLER TO INSTALL THE APP` (see "Why the app never installs itself" in [remote.md](remote.md)) |
 
 `logs/preview5..7_small.png` are those three - `tools/uipreview.py` renders
 them, so the panel can be judged without a console. The header keeps the yellow

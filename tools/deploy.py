@@ -200,6 +200,16 @@ def remote_size(ftp: ftplib.FTP, path: str) -> int | None:
 
 
 def upload_prx(ftp: ftplib.FTP) -> None:
+    """Send plugin/build/hz120.prx and check the size that was written.
+
+    The size has to come from LIST, not SIZE/RETR: GoldHEN's FTP server hands a
+    fake-SELF (the prx is one) back decrypted, so SIZE and RETR report the
+    unpacked ELF - a 92,224-byte prx reads back as 115,056 bytes with a
+    different sha256. LIST reports the bytes that were actually stored, which
+    is what this compares. What the console really loaded is in the plugin's
+    own log: `[hz120] plugin_load 1.0.4 ...` for each title it runs in
+    (/data/hz120/hz120-<TITLE>.log, see --pull).
+    """
     if not PRX.is_file():
         raise SystemExit(f"missing {PRX} - run .\\build.ps1 -Target plugin first")
     data = PRX.read_bytes()
