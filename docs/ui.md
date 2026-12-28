@@ -98,9 +98,9 @@ the triangle, the d-pad and O - instead of lettered pills. The art is baked into
 pixel with the coverage in the high byte. `gfx_blit_a()` blends by that byte, so
 the transparent corners of the art let the panel show through. Nothing is
 decoded on the console - the art is plain `const` arrays like the font, and no
-image file or third-party graphic is shipped with the app. The triangle is the
-one SVG in the repo root (`PlayStation_button_Triangle.svg`): its circle,
-gradient stops and two triangle paths (`#068C85` glyph) rasterised at 44x44.
+image file or third-party graphic is shipped with the app or kept in the repo:
+those arrays are the only copy of the graphics (the triangle is its `#068C85`
+glyph on the dark button, 44x44).
 
 ```
 ENABLE / DISABLE   CAP LOWER / HIGHER   GET PRESET    MOVE    EXIT

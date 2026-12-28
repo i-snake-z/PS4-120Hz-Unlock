@@ -5,7 +5,7 @@
 /*
  * Button art for the hint bar: the PlayStation X, O, L1, R1, d-pad and
  * triangle icons that replaced the lettered pills. padart.c is the rasterised
- * result (its header has the SVG each icon came from), so there is nothing to
+ * result (its header names the button each icon draws), so there is nothing to
  * decode at run time: an icon is a plain array of 0xAARRGGBB pixels whose high
  * byte is the coverage, drawn with gfx_blit_a() over the panel.
  */
