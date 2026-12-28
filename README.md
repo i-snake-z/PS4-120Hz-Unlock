@@ -388,6 +388,8 @@ folder - no FTP, no copy ([docs/remote.md](docs/remote.md)).
 | **Bloodborne** | `CUSA03173` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
 | **Cuphead** | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Crash Team Racing Nitro-Fueled** | `CUSA13795` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | locked at 40 fps on a 120 Hz output |
+| **Dead Cells** | `CUSA10484` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **Hades** | `CUSA27387` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Hollow Knight** | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Hollow Knight: Silksong** | `CUSA39420` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Red Dead Redemption 2** | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |

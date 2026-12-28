@@ -6,7 +6,9 @@
 # Do not edit by hand - change the folder's .ini and run the script.
 CUSA03041 1 40
 CUSA03173 1 40
+CUSA10484 1 120
 CUSA13632 1 120
 CUSA13795 1 40
 CUSA20499 1 120
+CUSA27387 1 120
 CUSA39420 1 120
