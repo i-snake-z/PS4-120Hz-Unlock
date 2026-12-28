@@ -4,11 +4,12 @@ A **GoldHEN plugin + settings app** that make a retail **PS4** (Pro, Slim or
 base) output **1920x1080 @ 120 Hz** for the games you pick, with an optional,
 rock-steady **frame-rate cap**: 120, 60, 40 or 30 fps, or off.
 
-**Tested on a PS4 Pro** - FW 11.00, GoldHEN 2.4b18, a 1080p120 monitor - with **Red
-Dead Redemption 2** (`CUSA03041`, with GoldHEN's *Unlock FPS* patch), **Bloodborne**
-(with the 60 fps patch; the 40 fps cap then pulls it down to 40), **Cuphead** and
-**Hollow Knight** (120 Hz, no patch, normal speed). The [tested games](#tested-games)
-table at the end of this file has the per-title settings.
+**Tested on a PS4 Pro** - FW 11.00, GoldHEN 2.4b18, a 1080p120 monitor - with
+**Bloodborne** (with the 60 fps patch; the 40 fps cap then pulls it down to 40),
+**Cuphead**, **Hollow Knight** and **Hollow Knight: Silksong** (120 Hz, no patch,
+normal speed) and **Red Dead Redemption 2** (`CUSA03041`, with GoldHEN's *Unlock
+FPS* patch). The [tested games](#tested-games) table at the end of this file has
+the per-title settings.
 It should work on a **base / Slim retail PS4** just the same - 120 Hz output comes
 from the firmware, not from Pro hardware (VCFG reports 1080p120 running on a PS4
 Slim); it is simply not tested on one here.
@@ -30,6 +31,31 @@ GoldHEN built-in and there is no second plugin to install. The cap works by
 pointing the game's own import of `sceVideoOutSetFlipRate` - the display's vblank
 divider - at a small hook, which is the same call GoldHEN's `force_30_fps.prx`
 uses to hold a title at 30 fps. Use one or the other for a game, not both.
+
+---
+
+## Contents
+
+**Games:** [Tested games](#tested-games) - one row per title, the settings that
+work on it - and [Per-game settings](#per-game-settings) - the `.ini` files to
+copy to the console.
+
+- [Which cap to use](#which-cap-to-use)
+- [Why 40 fps at 120 Hz instead of 30 fps at 60 Hz (or 60 fps at 60 Hz)](#why-40-fps-at-120-hz-instead-of-30-fps-at-60-hz-or-60-fps-at-60-hz)
+- [Screenshots](#screenshots)
+- [What you need](#what-you-need)
+- [Install](#install)
+- [Safety](#safety)
+- [The config file](#the-config-file)
+- [Build](#build)
+- [Tools (PC side, Python 3 stdlib only)](#tools-pc-side-python-3-stdlib-only)
+- [More docs](#more-docs)
+- [Per-game settings](#per-game-settings)
+- [Tested games](#tested-games)
+- [Credits](#credits)
+- [Legal](#legal)
+
+---
 
 ## Which cap to use
 
@@ -278,10 +304,11 @@ belongs with it in `/data/GoldHEN/patches/xml/`.
 
 | Game | Title ID | Hardware tested on | App setting | Needs first | Result |
 |---|---|---|---|---|---|
-| **Red Dead Redemption 2** | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
 | **Bloodborne** | `CUSA03173` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
 | **Cuphead** | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Hollow Knight** | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **Hollow Knight: Silksong** | `CUSA39420` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **Red Dead Redemption 2** | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
 
 More games welcome - send the name, its title ID (on the card in the app) and what
 you picked. The files for each of these rows, ready to copy to the console, are
