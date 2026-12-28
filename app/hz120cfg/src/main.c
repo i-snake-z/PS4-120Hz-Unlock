@@ -1,8 +1,11 @@
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
+#include <orbis/AppInstUtil.h>
 #include <orbis/Pad.h>
 #include <orbis/SystemService.h>
 #include <orbis/UserService.h>
@@ -14,6 +17,8 @@
 #include "goldhen.h"
 #include "icon.h"
 #include "log.h"
+#include "net.h"
+#include "remote.h"
 #include "store.h"
 #include "ui.h"
 
@@ -239,14 +244,181 @@ static void prefetch_page(const Title *list, int n, int sel, int *loaded)
 	*loaded = page;
 }
 
+/* ---------------------------------------------------------------- repo --- */
+
+/* What the network part needs from main(): where to draw and how to flip. */
+typedef struct {
+	uint8_t *const *fb;       /* the flip ring (g_fb)                       */
+	const Env      *env;
+	const char     *ver;      /* the version build/latest.txt named         */
+	int            *index;    /* ring position - main.c's                   */
+	int64_t        *flip;     /* flip argument - main.c's                   */
+	const char     *what;     /* "DOWNLOADING PLUGIN" / "DOWNLOADING APP"   */
+} Upd;
+
+/* net_progress_fn of the two downloads: the update panel with the bar and the
+ * byte count, redrawn once per 64 KB block. */
+static void upd_progress(long got, long total, void *arg)
+{
+	Upd  *u = (Upd *)arg;
+	char  line[64];
+	int   pct = total > 0 ? (int)((got * 100) / total) : 0;
+
+	snprintf(line, sizeof(line), "%s  %ld / %ld KB", u->what, got / 1024,
+	         total > 0 ? total / 1024 : 0);
+	ui_draw_update(u->fb[*u->index], u->env, u->ver, UI_UPD_BUSY, pct, line);
+	(void)sceVideoOutSubmitFlip(g_vout, *u->index, ORBIS_VIDEO_OUT_FLIP_VSYNC, (*u->flip)++);
+	*u->index = (*u->index + 1) % FB_COUNT;
+}
+
+/* One button-press edge, blocking - the prompt screens have nothing else to
+ * come back to main() with. A pad that never opened cannot answer, so O is
+ * reported at once rather than waiting for ever. */
+static uint32_t pad_press(uint32_t *prev)
+{
+	OrbisPadData pd;
+	uint32_t     b, press;
+
+	if (g_pad < 0)
+		return ORBIS_PAD_BUTTON_CIRCLE;
+	for (;;) {
+		memset(&pd, 0, sizeof(pd));
+		b = 0;
+		if (scePadReadState(g_pad, &pd) == 0)
+			b = pd.buttons;
+		press = b & ~*prev;
+		*prev = b;
+		if (press != 0)
+			return press;
+		sceKernelUsleep(8000);
+	}
+}
+
+/* What the card's PRESET tag says (store.h, Title.preset): 0 no preset in the
+ * repo, 1 the repo has settings this card does not have yet, 2 the card
+ * already is the recommendation - same hz120 and cap, and trust= for this TV
+ * (no EDID to stamp: nothing a fetch could add either). Recomputed after
+ * every change to the card, so the tag follows X, L1/R1 and Triangle. */
+static void preset_mark(Title *t, const Env *env)
+{
+	int hz = 0, cap = 0;
+
+	t->preset = 0;
+	if (!remote_index_find(t->tid, &hz, &cap))
+		return;
+	t->preset = 1;
+	if (t->hz120 == hz && t->cap == cap && (!env->has_edid || t->trust == env->edid))
+		t->preset = 2;
+}
+
+/* Copy `src` over `dst` in 64 KB blocks; 0 = all of it is there. Puts a
+ * verified download where the app itself cannot write (the plugins folder, the
+ * package installer's directory) while the credential window is open. */
+static int file_copy(const char *src, const char *dst)
+{
+	static char buf[65536];
+	FILE       *in = fopen(src, "rb"), *out;
+	size_t      n;
+	int         ok = 0;
+
+	if (in == NULL)
+		return -1;
+	out = fopen(dst, "wb");
+	if (out == NULL) {
+		fclose(in);
+		return -1;
+	}
+	while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+		if (fwrite(buf, 1, n, out) != n) {
+			ok = -1;
+			break;
+		}
+	}
+	if (ok == 0 && ferror(in))
+		ok = -1;
+	if (fclose(out) != 0)
+		ok = -1;
+	fclose(in);
+	return ok;
+}
+
+/* The update the user accepted: the plugin first (small, straight over
+ * /data/GoldHEN/plugins/hz120.prx), then the package - downloaded into
+ * /data/hz120, verified, copied to /data/pkg and handed to the console's own
+ * installer (sceAppInstUtilAppInstallPkg, inside the credential window). Both
+ * downloads are size- and sha256-checked by remote_download() before anything
+ * is written into place, so a failed one changes nothing. 0 = plugin in place,
+ * installer took the package; `line` says what happened either way. */
+static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen)
+{
+	struct jailbreak_backup jb;
+	char                     tmp[128], pkg[128];
+	int                      had, r;
+
+#define UPD_SHOW(w, pct, text)                                                             \
+	do {                                                                               \
+		u->what = (w);                                                             \
+		ui_draw_update(u->fb[*u->index], u->env, u->ver, UI_UPD_BUSY, (pct), (text)); \
+		(void)sceVideoOutSubmitFlip(g_vout, *u->index, ORBIS_VIDEO_OUT_FLIP_VSYNC, \
+		                            (*u->flip)++);                                 \
+		*u->index = (*u->index + 1) % FB_COUNT;                                    \
+	} while (0)
+
+	snprintf(tmp, sizeof(tmp), CFG_DIR "/hz120.new");
+	UPD_SHOW("DOWNLOADING PLUGIN", 0, "DOWNLOADING PLUGIN");
+	if (remote_download(b->prx, b->prx_size, b->prx_sha, tmp, upd_progress, u) != NET_OK) {
+		snprintf(line, (size_t)linen, "PLUGIN DOWNLOAD FAILED - NOTHING CHANGED");
+		return -1;
+	}
+	had = gh_jailbreak(&jb);
+	r = file_copy(tmp, HZ_PRX);
+	if (had)
+		gh_unjailbreak(&jb);
+	remove(tmp);
+	if (r != 0) {
+		snprintf(line, (size_t)linen, "COULD NOT WRITE THE PLUGIN FILE");
+		return -1;
+	}
+
+	snprintf(tmp, sizeof(tmp), CFG_DIR "/update.pkg");
+	snprintf(pkg, sizeof(pkg), PKG_DIR "/" PKG_FILE);
+	UPD_SHOW("DOWNLOADING APP", 0, "DOWNLOADING APP");
+	if (remote_download(b->pkg, b->pkg_size, b->pkg_sha, tmp, upd_progress, u) != NET_OK) {
+		snprintf(line, (size_t)linen, "PLUGIN DONE - APP DOWNLOAD FAILED");
+		return -1;
+	}
+
+	UPD_SHOW("INSTALLING APP", 100, "INSTALLING APP");
+	had = gh_jailbreak(&jb);
+	(void)mkdir(PKG_DIR, 0777);
+	r = file_copy(tmp, pkg);
+	if (r == 0) {
+		int32_t ir = sceAppInstUtilInitialize();
+
+		r = ir < 0 ? (int)ir : (int)sceAppInstUtilAppInstallPkg(pkg, NULL);
+	}
+	if (had)
+		gh_unjailbreak(&jb);
+	remove(tmp);
+	if (r != 0) {
+		LOGE("app install = 0x%08X (%s)", r, pkg);
+		snprintf(line, (size_t)linen, "APP INSTALL REFUSED - PKG IN /DATA/PKG");
+		return -1;
+	}
+	snprintf(line, (size_t)linen, "UPDATED TO %s - RESTART THE APP", b->ver);
+	return 0;
+#undef UPD_SHOW
+}
+
 /* ----------------------------------------------------------------- main --- */
 
 int main(void)
 {
 	static Title list[STORE_MAX_TITLES];
 	Env          env;
+	RemoteBuild  updb;
 	char         msg[96];
-	int          n, sel = 0, index = 0, dirty = 1, loaded = -1, dropped = 0;
+	int          n, sel = 0, index = 0, dirty = 1, loaded = -1, dropped = 0, upd_avail = 0;
 	uint32_t     prev = 0;
 	int64_t      flip_arg = 1;
 
@@ -284,6 +456,70 @@ int main(void)
 	for (int i = 0; i < n; i++)
 		list[i].cap = ui_cap_cycle[ui_cap_index(list[i].cap)];
 	prefetch_page(list, n, sel, &loaded);
+
+	/* The first frame goes up before any network call: on a console that is
+	 * offline the grid is there at once and only the PRESET tags are missing,
+	 * instead of a black screen while DNS times out. Then the repo: the preset
+	 * index (what the PRESET tags are drawn from) and build/latest.txt. */
+	ui_draw(g_fb[index], list, n, sel, &env, msg);
+	(void)sceVideoOutSubmitFlip(g_vout, index, ORBIS_VIDEO_OUT_FLIP_VSYNC, flip_arg++);
+	index = (index + 1) % FB_COUNT;
+
+	if (net_init() == 0) {
+		(void)remote_index_load();
+		for (int i = 0; i < n; i++)
+			preset_mark(&list[i], &env);
+		if (remote_update_check(&updb, APP_VERSION) > 0) {
+			upd_avail = 1;
+			snprintf(env.upd, sizeof(env.upd), "%s", updb.ver);
+		}
+	} else {
+		LOGE("net: no stack - presets and the update check are off");
+	}
+
+	/* the update prompt: a newer build in the repo is offered every start until
+	 * it is taken - X installs, O leaves it for later (the header keeps the
+	 * yellow UPDATE chip for the rest of the session) */
+	if (upd_avail) {
+		Upd      u;
+		char     line[96];
+		uint32_t hit = 0;
+		int      go = 0;
+
+		while (!go) {
+			ui_draw_update(g_fb[index], &env, updb.ver, UI_UPD_OFFER, 0, "");
+			(void)sceVideoOutSubmitFlip(g_vout, index, ORBIS_VIDEO_OUT_FLIP_VSYNC,
+			                            flip_arg++);
+			index = (index + 1) % FB_COUNT;
+			hit = pad_press(&prev);
+			if (hit & ORBIS_PAD_BUTTON_CROSS)
+				go = 1;
+			else if (hit & ORBIS_PAD_BUTTON_CIRCLE)
+				break;
+		}
+		if (go) {
+			line[0] = 0;
+			u.fb = g_fb;
+			u.env = &env;
+			u.ver = updb.ver;
+			u.index = &index;
+			u.flip = &flip_arg;
+			u.what = "";
+			(void)update_install(&u, &updb, line, (int)sizeof(line));
+			for (;;) {                 /* the result, until O or X */
+				ui_draw_update(g_fb[index], &env, updb.ver, UI_UPD_RESULT, 0, line);
+				(void)sceVideoOutSubmitFlip(g_vout, index, ORBIS_VIDEO_OUT_FLIP_VSYNC,
+				                            flip_arg++);
+				index = (index + 1) % FB_COUNT;
+				hit = pad_press(&prev);
+				if (hit & (ORBIS_PAD_BUTTON_CIRCLE | ORBIS_PAD_BUTTON_CROSS))
+					break;
+			}
+			snprintf(msg, sizeof(msg), "%s", line);
+			env.prx = store_prx_present();
+		}
+		dirty = 1;
+	}
 
 	for (;;) {
 		OrbisPadData pd;
@@ -354,6 +590,7 @@ int main(void)
 					t->trust = was_trust;
 					snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);
 				}
+				preset_mark(t, &env);
 				dirty = 1;
 			}
 			if (press & (ORBIS_PAD_BUTTON_L1 | ORBIS_PAD_BUTTON_R1)) {
@@ -369,6 +606,47 @@ int main(void)
 				else {
 					t->cap = was_cap;
 					snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);
+				}
+				preset_mark(t, &env);
+				dirty = 1;
+			}
+			if (press & ORBIS_PAD_BUTTON_TRIANGLE) {
+				/* the repo's recommended settings for this title: fetch
+				 * games/<TID>/<TID>.ini, take its hz120= and cap=, stamp
+				 * trust= for this TV the way X does, write the same two
+				 * files (store_apply) - the card must not show anything a
+				 * reboot would not bring back */
+				int hz = 0, cap = 0, r = remote_preset_fetch(t->tid, &hz, &cap);
+
+				if (r != NET_OK) {
+					if (r == NET_ERR_STATUS)
+						snprintf(msg, sizeof(msg), "NO PRESET FOR %s", t->tid);
+					else
+						snprintf(msg, sizeof(msg), "OFFLINE - NO PRESET FOR %s", t->tid);
+				} else {
+					int      was_hz120 = t->hz120, was_cap = t->cap;
+					uint32_t was_trust = t->trust;
+
+					t->hz120 = hz;
+					t->cap = ui_cap_cycle[ui_cap_index(cap)];
+					t->trust = hz && env.has_edid ? env.edid : 0;
+					if (apply_title(t) == 0) {
+						remote_index_remember(t->tid, t->hz120, t->cap);
+						if (t->hz120 && t->trust == 0)
+							snprintf(msg, sizeof(msg),
+							         "%s: PRESET ON - TV UNKNOWN, 15 S COUNTDOWN",
+							         t->tid);
+						else
+							snprintf(msg, sizeof(msg),
+							         "%s: PRESET 120 HZ %s, %s - SAVED", t->tid,
+							         t->hz120 ? "ON" : "OFF", ui_cap_label(t->cap));
+					} else {
+						t->hz120 = was_hz120;
+						t->cap = was_cap;
+						t->trust = was_trust;
+						snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);
+					}
+					preset_mark(t, &env);
 				}
 				dirty = 1;
 			}

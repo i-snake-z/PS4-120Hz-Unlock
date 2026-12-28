@@ -207,6 +207,19 @@ static uint32_t card_state(const Title *t, const Env *e)
 	return COL_GOOD;
 }
 
+/* A small tag: tinted pill, its label at FONT_XS centred on the caps, like a
+ * chip at a quarter of the size. Returns the x past its right edge. */
+static int draw_tag(uint8_t *fb, int x, int y, const char *s, uint32_t sw, uint32_t tx,
+                    uint32_t bg)
+{
+	int w = gfx_text_w(FONT_XS, s) + 2 * TILE_TAG_PAD;
+
+	gfx_round_rect(fb, x, y, w, TILE_TAG_H, TILE_TAG_H / 2, gfx_mix(sw, bg, 40));
+	gfx_round_frame(fb, x, y, w, TILE_TAG_H, TILE_TAG_H / 2, 1, gfx_mix(sw, bg, 120));
+	gfx_text(fb, x + TILE_TAG_PAD, cap_y(y + TILE_TAG_H / 2, FONT_XS), FONT_XS, s, tx);
+	return x + w;
+}
+
 /* The title's first letter, for a card whose icon is missing or refused. */
 static void draw_letter(uint8_t *fb, int x, int y, const Title *t, uint32_t col)
 {
@@ -268,6 +281,27 @@ static void draw_card(uint8_t *fb, const Title *t, int x, int y, int selected, c
 
 	gfx_text(fb, tx, y + TILE_TID_Y + dy, FONT_S, t->tid, COL_DIM);
 
+	/* the repo has settings for this title (games/index.txt, remote.c): a tag
+	 * right of the title id - teal "PRESET" when Triangle would change the
+	 * card, a quieter "PRESET OK" when the card already is the recommendation.
+	 * The wording drops to the short one if the id was unusually wide and the
+	 * longer label would run out of the text column. */
+	if (t->preset) {
+		int py = y + TILE_TID_Y + dy + k_cap_mid[FONT_S] - TILE_TAG_H / 2;
+		int px = tx + gfx_text_w(FONT_S, t->tid) + 10;
+		int avail = tx + TILE_TEXT_W - px;
+		const char *word = t->preset == 1 ? "PRESET" : "PRESET OK";
+
+		if (gfx_text_w(FONT_XS, word) + 2 * TILE_TAG_PAD > avail && t->preset == 2)
+			word = "PRESET";
+		if (gfx_text_w(FONT_XS, word) + 2 * TILE_TAG_PAD <= avail) {
+			if (t->preset == 1)
+				draw_tag(fb, px, py, word, COL_TEAL, COL_TEAL_TX, top);
+			else
+				draw_tag(fb, px, py, word, COL_OFF, COL_DIM, top);
+		}
+	}
+
 	/* state line 1: the 120 Hz switch and whether trust= names this display */
 	if (t->hz120) {
 		int ex = gfx_text(fb, tx, y + TILE_STATE1_Y + dy, FONT_SB, "120 HZ ON", COL_TEAL_TX);
@@ -309,6 +343,12 @@ static void draw_header(uint8_t *fb, const Env *e)
 		x = draw_chip(fb, x, chip_y, "PLUGIN MISSING", COL_RED, COL_RED_TX, bg) - CHIP_GAP;
 	if (e->goldhen == 0)
 		x = draw_chip(fb, x, chip_y, "NO GOLDHEN", COL_RED, COL_RED_TX, bg) - CHIP_GAP;
+	/* a newer build in build/latest.txt (remote.c): yellow, because it is a
+	 * thing worth a look, not an error - it stays after the prompt is declined */
+	if (e->upd[0] != 0) {
+		snprintf(line, sizeof(line), "UPDATE %s", e->upd);
+		x = draw_chip(fb, x, chip_y, line, COL_YELLOW, COL_YELLOW_TX, bg) - CHIP_GAP;
+	}
 	if (e->has_edid) {
 		snprintf(line, sizeof(line), "TV 0X%08X", e->edid);
 		x = draw_chip(fb, x, chip_y, line, COL_ACCENT, COL_ACCENT_TX, bg) - CHIP_GAP;
@@ -403,11 +443,12 @@ static void draw_pad(uint8_t *fb, int id, int cx, int cy)
 		gfx_blit_a(fb, cx - p->w / 2, cy - p->h / 2, p->w, p->h, p->px);
 }
 
-/* the four hints at the bottom: button icon on top, what it does underneath,
- * with a teal-to-blue light strip along the top of the panel */
+/* the hints at the bottom: button icon on top, what it does underneath, with a
+ * teal-to-blue light strip along the top of the panel */
 static void draw_footer(uint8_t *fb)
 {
-	int            x0 = LAY_MARGIN_X, w = FB_WIDTH - 2 * LAY_MARGIN_X, cell = w / 4;
+	enum { CELLS = 5 };            /* X, L1/R1, triangle, d-pad, O            */
+	int            x0 = LAY_MARGIN_X, w = FB_WIDTH - 2 * LAY_MARGIN_X, cell = w / CELLS;
 	int            y = LAY_FOOT_Y, h = LAY_FOOT_H, i;
 	int            cy = y + 30, ly = y + 49;
 	int            c, px;
@@ -416,7 +457,7 @@ static void draw_footer(uint8_t *fb)
 	gfx_round_grad_v(fb, x0, y, w, h, TILE_RADIUS, COL_FOOT_TOP, COL_FOOT_BOT);
 	gfx_round_frame(fb, x0, y, w, h, TILE_RADIUS, 1, COL_FOOT_EDGE);
 	gfx_grad_h(fb, x0 + 24, y + 2, w - 48, 3, COL_TEAL, COL_BLUE);
-	for (i = 1; i < 4; i++)
+	for (i = 1; i < CELLS; i++)
 		gfx_rect(fb, x0 + i * cell, y + 16, 1, h - 30, COL_SEP);
 
 	/* X: enable / disable the selected title */
@@ -433,15 +474,21 @@ static void draw_footer(uint8_t *fb)
 		draw_pad(fb, PAD_L1, px + l1->w / 2, cy);
 		draw_pad(fb, PAD_R1, px + l1->w + PAD_GAP + r1->w / 2, cy);
 	}
-	gfx_text_c(fb, c, ly, FONT_SB, "CAP: L1 LOWER / R1 HIGHER", COL_TEXT);
+	gfx_text_c(fb, c, ly, FONT_SB, "CAP LOWER / HIGHER", COL_TEXT);
+
+	/* triangle: fetch and apply the repo's recommended settings for the
+	 * selected title (games/<TID>/<TID>.ini, remote.c and main.c) */
+	c = x0 + 2 * cell + cell / 2;
+	draw_pad(fb, PAD_TRIANGLE, c, cy);
+	gfx_text_c(fb, c, ly, FONT_SB, "GET PRESET", COL_TEXT);
 
 	/* d-pad: move the cursor */
-	c = x0 + 2 * cell + cell / 2;
+	c = x0 + 3 * cell + cell / 2;
 	draw_pad(fb, PAD_DPAD, c, cy);
 	gfx_text_c(fb, c, ly, FONT_SB, "MOVE", COL_TEXT);
 
 	/* O: leave the app */
-	c = x0 + 3 * cell + cell / 2;
+	c = x0 + 4 * cell + cell / 2;
 	draw_pad(fb, PAD_O, c, cy);
 	gfx_text_c(fb, c, ly, FONT_SB, "EXIT", COL_TEXT);
 }
@@ -473,4 +520,90 @@ void ui_draw(uint8_t *fb, const Title *list, int n, int sel, const Env *e, const
 
 	draw_status(fb, msg, n, sel);
 	draw_footer(fb);
+}
+
+/* --------------------------------------------------------------- update --- */
+
+/* one pad hint, icon + label, centred on cx */
+static void draw_hint(uint8_t *fb, int cx, int cy, int pad, const char *t, uint32_t col)
+{
+	const PadIcon *a = padart_get(pad);
+	int            wa = a != NULL ? a->w : 0;
+	int            x = cx - (wa + PAD_GAP + gfx_text_w(FONT_SB, t)) / 2;
+
+	if (a != NULL)
+		draw_pad(fb, pad, x + wa / 2, cy);
+	gfx_text(fb, x + wa + PAD_GAP, cap_y(cy, FONT_SB), FONT_SB, t, col);
+}
+
+/* two pad hints on one row, centred as a pair: (pad) text   (pad) text */
+static void draw_choice(uint8_t *fb, int cx, int cy, int pad1, const char *t1, int pad2,
+                        const char *t2, uint32_t col)
+{
+	const PadIcon *a = padart_get(pad1), *b = padart_get(pad2);
+	int            wa = a != NULL ? a->w : 0, wb = b != NULL ? b->w : 0;
+	int            w1 = wa + PAD_GAP + gfx_text_w(FONT_SB, t1);
+	int            w2 = wb + PAD_GAP + gfx_text_w(FONT_SB, t2);
+	int            gap = 96;
+	int            x = cx - (w1 + gap + w2) / 2;
+
+	if (a != NULL)
+		draw_pad(fb, pad1, x + wa / 2, cy);
+	gfx_text(fb, x + wa + PAD_GAP, cap_y(cy, FONT_SB), FONT_SB, t1, col);
+	x += w1 + gap;
+	if (b != NULL)
+		draw_pad(fb, pad2, x + wb / 2, cy);
+	gfx_text(fb, x + wb + PAD_GAP, cap_y(cy, FONT_SB), FONT_SB, t2, col);
+}
+
+void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int pct,
+                    const char *line)
+{
+	const int pw = 1040, ph = 400;
+	int       x = (FB_WIDTH - pw) / 2, y = 336;
+	int       cx = FB_WIDTH / 2;
+	uint32_t  bg = bg_col(y + ph / 2);
+	char      buf[96];
+
+	draw_bg(fb);
+	draw_header(fb, e);            /* the chips still say what the console is */
+
+	/* the glass and halo of the card under the cursor, one size up */
+	gfx_round_rect(fb, x - 6, y - 6, pw + 12, ph + 12, TILE_RADIUS + 6,
+	               gfx_mix(COL_ACCENT_TX, bg, 84));
+	gfx_round_grad_v(fb, x, y, pw, ph, TILE_RADIUS, COL_CARD_SEL_TOP, COL_CARD_SEL_BOT);
+	gfx_round_frame(fb, x, y, pw, ph, TILE_RADIUS, 3, COL_ACCENT_TX);
+	gfx_grad_h(fb, x + 24, y + 2, pw - 48, 3, COL_TEAL, COL_BLUE);
+
+	gfx_text_c(fb, cx, y + 34, FONT_L, "UPDATE AVAILABLE", COL_TEAL_TX);
+	snprintf(buf, sizeof(buf), "THIS BUILD %s   ->   %s", APP_VERSION, ver);
+	gfx_text_c(fb, cx, y + 98, FONT_M, buf, COL_TEXT);
+	gfx_text_c(fb, cx, y + 152, FONT_SB, "PLUGIN hz120.prx  +  APP .pkg", COL_DIM);
+
+	if (state == UI_UPD_OFFER) {
+		draw_choice(fb, cx, y + 266, PAD_X, "UPDATE NOW", PAD_O, "NOT NOW", COL_TEXT);
+		gfx_text_c(fb, cx, y + 326, FONT_XS, "FROM GITHUB - SHA256 CHECKED BEFORE INSTALL",
+		           COL_DIM);
+	} else if (state == UI_UPD_BUSY) {
+		int bx = cx - 360, bw = 720, by = y + 246, bh = 22, fw;
+
+		if (pct < 0)
+			pct = 0;
+		if (pct > 100)
+			pct = 100;
+		if (line != NULL)
+			gfx_text_c(fb, cx, y + 206, FONT_SB, line, COL_ACCENT_TX);
+		snprintf(buf, sizeof(buf), "%d%%", pct);
+		gfx_text_r(fb, bx + bw, y + 206, FONT_SB, buf, COL_TEXT);
+		gfx_round_rect(fb, bx, by, bw, bh, bh / 2, gfx_mix(COL_ACCENT, bg, 90));
+		fw = bw * pct / 100;
+		if (fw >= bh)
+			gfx_pill_grad_h(fb, bx, by, fw, bh, COL_TEAL, COL_ACCENT_TX);
+		else if (fw > 0)
+			gfx_round_rect(fb, bx, by, fw, bh, bh / 2, COL_TEAL);
+	} else {
+		if (line != NULL)
+			gfx_text_c(fb, cx, y + 226, FONT_M, line, COL_TEXT);
+		draw_hint(fb, cx, y + 316, PAD_O, "CONTINUE", COL_TEXT);
+	}
 }

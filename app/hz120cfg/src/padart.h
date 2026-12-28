@@ -3,14 +3,14 @@
 #include <stdint.h>
 
 /*
- * Button art for the footer hint bar: the PlayStation X, O, L1, R1 and d-pad
- * icons that replaced the lettered pills. tools/mkpadart.py rasterises them out
- * of the SVGs in "ps4 icons" and writes padart.c, so there is nothing to decode
- * at run time: an icon is a plain array of 0xAARRGGBB pixels whose high byte is
- * the coverage, drawn with gfx_blit_a() over the panel.
+ * Button art for the hint bar: the PlayStation X, O, L1, R1, d-pad and
+ * triangle icons that replaced the lettered pills. padart.c is the rasterised
+ * result (its header has the SVG each icon came from), so there is nothing to
+ * decode at run time: an icon is a plain array of 0xAARRGGBB pixels whose high
+ * byte is the coverage, drawn with gfx_blit_a() over the panel.
  */
 
-enum { PAD_X = 0, PAD_O, PAD_L1, PAD_R1, PAD_DPAD, PAD_COUNT };
+enum { PAD_X = 0, PAD_O, PAD_L1, PAD_R1, PAD_DPAD, PAD_TRIANGLE, PAD_COUNT };
 
 typedef struct {
 	int             w, h;

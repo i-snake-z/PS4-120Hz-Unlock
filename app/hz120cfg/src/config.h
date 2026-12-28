@@ -51,6 +51,50 @@
 #define APP_DIR         "/user/app"
 #define CFG_DIR         "/data/hz120"
 
+/* Where a downloaded build's package is put: the folder the console's own
+ * Package Installer lists (the same place tools/push_pkg.py uploads to). */
+#define PKG_DIR         "/data/pkg"
+#define PKG_FILE        "IV0000-HZCF00001_00-HZ120CFG00000000.pkg"
+
+/* ------------------------------------------------------------- network --- */
+/*
+ * Two things the app asks GitHub for, both plain HTTPS GETs against the repo's
+ * raw files (net.c, remote.c):
+ *
+ *   games/index.txt           one line per title with measured settings
+ *                             (TITLE_ID hz120 cap) - the "PRESET" tag on a card
+ *   games/<TID>/<TID>.ini     that title's settings, fetched when Triangle is
+ *                             pressed on the card
+ *   build/latest.txt          the newest published build: version, the two file
+ *                             names, their sizes and sha256 (tools/mkbuild.py)
+ *   build/<file>              the .prx and the .pkg themselves
+ *
+ * REMOTE_BASE has to end in '/'. Change the branch here if the repo's default
+ * branch ever moves off main. */
+#define REMOTE_BASE     "https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/"
+
+/* What hangs under that base (remote.c joins the two). */
+#define REMOTE_INDEX_PATH    "games/index.txt"
+#define REMOTE_MANIFEST_PATH "build/latest.txt"
+#define REMOTE_GAMES_DIR     "games/"
+#define REMOTE_BUILD_DIR     "build/"
+
+/* One line in this file (an http:// or https:// URL ending in '/') replaces
+ * REMOTE_BASE for everything above: a mirror of the repo, or a folder on the
+ * PC served for a test of the update prompt without publishing a release.
+ * Missing, empty or malformed = the GitHub base is used, nothing else changes.
+ * remote.c, remote_base() reads it once per run. */
+#define REMOTE_OVERRIDE CFG_DIR "/remote.txt"
+
+/* Network timeouts, microseconds (sceHttpSetConnectTimeOut and friends): the
+ * app is single threaded, so a console that is offline or has a dead route
+ * must fail out quickly instead of freezing the grid. */
+#define NET_TIMEOUT_CONNECT 6000000
+#define NET_TIMEOUT_IO      10000000
+
+/* Longest manifest / index the app will read; both are a few hundred bytes. */
+#define NET_TEXT_MAX    4096
+
 /* ----------------------------------------------------------------- video --- */
 
 #define FB_WIDTH   1920
@@ -180,6 +224,10 @@
 #define TILE_TID_Y     112
 #define TILE_STATE1_Y  152
 #define TILE_STATE2_Y  190
+/* The PRESET tag (ui.c, draw_tag) rides on the title-id row, right of the id:
+ * a small pill, `TILE_TAG_H` high, `TILE_TAG_PAD` of padding each side. */
+#define TILE_TAG_H     26
+#define TILE_TAG_PAD   10
 /* A title that fits on one line drops into the second title slot and the three
  * rows under it come up, so the ink of a one-line card spans 46..194 - the
  * same rhythm as a two-line card instead of a hole under the name. */

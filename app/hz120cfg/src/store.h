@@ -25,6 +25,11 @@ typedef struct {
 	uint32_t trust;        /* from <TID>.ini, the display it was enabled on */
 	int      ini_found;
 	int      in_plugins;   /* plugins.ini lists the prx under [<TID>] */
+	int      preset;       /* recommended settings in the repo (remote.c):
+	                        * 0 = none, 1 = one exists and the card differs,
+	                        * 2 = the card already is the recommendation.
+	                        * main.c fills it after the index is read; the card
+	                        * draws the PRESET tag from it (ui.c). */
 } Title;
 
 /* Games installed on the console (plus any title that already has an ini or a

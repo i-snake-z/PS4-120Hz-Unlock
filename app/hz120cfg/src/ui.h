@@ -23,6 +23,10 @@ typedef struct {
 	int      prx;       /* hz120.prx present */
 	uint32_t goldhen;   /* gh_version(): 0 = no GoldHEN, 0xffffffff = there but
 	                     * the version command stayed silent (goldhen.h) */
+	char     upd[16];   /* version of the newer build build/latest.txt named,
+	                     * "" when there is none (remote.c, main.c) - the
+	                     * header shows it as an UPDATE chip after the prompt
+	                     * was declined, so it stays visible for the session */
 } Env;
 
 /*
@@ -64,3 +68,24 @@ const char *ui_cap_label(int cap);
 
 /* Draw the whole screen around `sel` (0 .. n-1). `msg` may be NULL or empty. */
 void ui_draw(uint8_t *fb, const Title *list, int n, int sel, const Env *e, const char *msg);
+
+/*
+ * The startup update prompt (main.c draws this instead of the grid while it
+ * waits for an answer, and while a download runs). Same backdrop, same header
+ * chips - the screen still says what the console reports - with one glass
+ * panel in the middle:
+ *
+ *   UI_UPD_OFFER   "UPDATE AVAILABLE", this build -> the new one, the two
+ *                  files, and (X) UPDATE NOW / (O) NOT NOW
+ *   UI_UPD_BUSY    a progress bar at `pct` per cent and `line` under it
+ *                  ("DOWNLOADING PLUGIN  4096 / 90 KB")
+ *   UI_UPD_RESULT  `line` as the outcome ("UPDATED TO 1.0.4 - RESTART"), the
+ *                  hints (O) CONTINUE
+ *
+ * `ver` is the version build/latest.txt named (Env.upd carries it too).
+ */
+#define UI_UPD_OFFER  0
+#define UI_UPD_BUSY   1
+#define UI_UPD_RESULT 2
+void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int pct,
+                    const char *line);

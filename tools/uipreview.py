@@ -10,13 +10,18 @@ without an icon exercise the letter-tile fallback.
 
     python tools/uipreview.py
 
-Output: logs/preview1.png (cursor on the first card + a message)
+Output: logs/preview1.png (cursor on the first card + a message, PRESET tags)
         logs/preview2.png (second page, no message)
         logs/preview3.png (nothing found, TV/plugin unknown)
         logs/preview4.png (a full list of STORE_MAX_TITLES cards, last page)
+        logs/preview5.png (the update prompt: offer)
+        logs/preview6.png (the update prompt: download progress)
+        logs/preview7.png (the update prompt: result)
         logs/preview_order.txt (the preview's titles sorted the way the app
         sorts them - order.c is compiled into this build and checks itself
-        against a table of cases first, exiting non-zero if the rule breaks)
+        against a table of cases first, exiting non-zero if the rule breaks;
+        sha256.c is built in too and checked against the FIPS 180-4 vectors,
+        the same file that verifies a downloaded .prx / .pkg on the console)
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ ICONS = ROOT / "logs" / "preview_icons"
 REF = ROOT / "logs" / "ref" / "games.jpg"
 
 SOURCES = [APP / "font.c", APP / "gfx.c", APP / "padart.c", APP / "ui.c",
-           APP / "order.c", PREVIEW / "host.c", PREVIEW / "preview.c"]
+           APP / "order.c", APP / "sha256.c", PREVIEW / "host.c", PREVIEW / "preview.c"]
 
 CFG = (APP / "config.h").read_text()
 
@@ -166,7 +171,7 @@ def main() -> int:
 
     from PIL import Image
 
-    for n in (1, 2, 3, 4):
+    for n in (1, 2, 3, 4, 5, 6, 7):
         ppm = ROOT / "logs" / f"preview{n}.ppm"
         if not ppm.exists():
             raise SystemExit(f"missing {ppm}")

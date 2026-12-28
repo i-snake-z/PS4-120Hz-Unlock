@@ -16,6 +16,7 @@
 #include "host.h"
 #include "icon.h"
 #include "order.h"
+#include "sha256.h"
 #include "ui.h"
 
 #define N_TITLES 27
@@ -209,6 +210,49 @@ static int order_check(void)
 	return 0;
 }
 
+/* ---- the download hash (sha256.c, what verifies a downloaded build) ------- */
+
+/* The three FIPS 180-4 test vectors the app's own sha256() runs on here, every
+ * time the preview is built: the empty string, "abc", and the 56-byte message
+ * that fills the padding into a second block - the edge cases of the tail
+ * handling. A broken hash would refuse every update on the console with no way
+ * to see why, so it is checked on the PC instead. Returns 0 when all pass. */
+static int sha256_check(void)
+{
+	static const struct {
+		const char *msg;
+		const char *hex;
+	} k_vec[] = {
+		{ "", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+		{ "abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
+		{ "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+		  "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" },
+	};
+	char got[65];
+	int  i;
+
+	for (i = 0; i < (int)(sizeof(k_vec) / sizeof(k_vec[0])); i++) {
+		sha256_hex(k_vec[i].msg, strlen(k_vec[i].msg), got);
+		if (strcmp(got, k_vec[i].hex) != 0)
+			return 1 + i;
+	}
+	return 0;
+}
+
+/* The PRESET tag of a card is drawn from Title.preset (store.h): 1 = the repo
+ * has settings the card does not, 2 = the card already is the recommendation.
+ * The app fills it from games/index.txt (remote.c, main.c); the preview sets it
+ * on three titles by title id, so both tag looks are in the pictures. */
+static void mark_preset(Title *list, int n, const char *tid, int state)
+{
+	int i;
+
+	for (i = 0; i < n; i++) {
+		if (strcmp(list[i].tid, tid) == 0)
+			list[i].preset = state;
+	}
+}
+
 static int write_ppm(const char *path)
 {
 	char hdr[32];
@@ -238,6 +282,7 @@ int preview_main(void)
 	env.hz = 120;
 	env.prx = 1;
 	env.goldhen = 0x11000000u;
+	env.upd[0] = 0;
 
 	load_icons();
 
@@ -247,7 +292,17 @@ int preview_main(void)
 	 * begin with - and order_check() fails the build's run if it is not */
 	if (order_check() != 0)
 		return 1;
+	if (sha256_check() != 0)
+		return 2;
 	sort_titles(g_list, N_TITLES);
+
+	/* the PRESET tags: Bloodborne and Doom Eternal show the teal tag (their
+	 * cards are not the repo's recommendation), Ghost of Tsushima the quiet
+	 * PRESET OK - all three on the first page, Tekken 7 on the second */
+	mark_preset(g_list, N_TITLES, "TEST00012", 1);
+	mark_preset(g_list, N_TITLES, "TEST00018", 1);
+	mark_preset(g_list, N_TITLES, "TEST00002", 2);
+	mark_preset(g_list, N_TITLES, "TEST00016", 1);
 
 	snprintf(msg, sizeof(msg), "%s: CAP 60 FPS - SAVED", g_list[0].tid);
 	ui_draw((uint8_t *)g_fb, g_list, N_TITLES, 0, &env, msg);
@@ -272,6 +327,20 @@ int preview_main(void)
 	snprintf(msg, sizeof(msg), "LIST FULL: %d TITLES, 100 LEFT OUT", STORE_MAX_TITLES);
 	ui_draw((uint8_t *)g_fb, g_full, STORE_MAX_TITLES, STORE_MAX_TITLES - 1, &env, msg);
 	write_ppm("logs/preview4.ppm");
+
+	/* the update prompt (main.c's startup check): the offer, the progress
+	 * panel of a download, and the result line, with the header's yellow
+	 * UPDATE chip on all three */
+	snprintf(env.upd, sizeof(env.upd), "1.0.4");
+	ui_draw_update((uint8_t *)g_fb, &env, "1.0.4", UI_UPD_OFFER, 0, "");
+	write_ppm("logs/preview5.ppm");
+	ui_draw_update((uint8_t *)g_fb, &env, "1.0.4", UI_UPD_BUSY, 37,
+	               "DOWNLOADING APP  4096 / 6464 KB");
+	write_ppm("logs/preview6.ppm");
+	ui_draw_update((uint8_t *)g_fb, &env, "1.0.4", UI_UPD_RESULT, 0,
+	               "UPDATED TO 1.0.4 - RESTART THE APP");
+	write_ppm("logs/preview7.ppm");
+	env.upd[0] = 0;
 
 	return 0;
 }

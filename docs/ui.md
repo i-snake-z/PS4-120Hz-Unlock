@@ -78,6 +78,10 @@ colour, the label in a lightened tint of it:
   every title - so the version stays unknown (`0xffffffff`) and the badge stays
   dark on a working install. The klog line reads
   `goldhen=0xffffffff (cmd 0 silent, credential door ok)`.
+- `UPDATE 1.0.4` (yellow) - only while `build/latest.txt` names a newer build
+  than this one (`remote.c`, `Env.upd`). It sits on the prompt screen too and
+  stays for the rest of the session after **O** declines the offer; a restart
+  asks again ([docs/remote.md](remote.md)).
 
 The chips are laid out from the right edge with `gfx_text_w()`, so a longer
 label (`PLUGIN MISSING`) or one more chip (`NO GOLDHEN`) just pushes the row
@@ -87,19 +91,26 @@ left - nothing is positioned by hand.
 
 ## The hint bar
 
-The four hints at the bottom carry the real PlayStation button art - X, L1/R1,
-the d-pad and O - instead of lettered pills. The art is baked into
-`app/hz120cfg/src/padart.c` as pixel arrays: 44x44 for X and O, 48x30 for the
-shoulder buttons, 48x48 for the d-pad, one `0xAARRGGBB` word per pixel with the
-coverage in the high byte. `gfx_blit_a()` blends by that byte, so the transparent
-corners of the art let the panel show through. Nothing is decoded on the console -
-the art is plain `const` arrays like the font, and no image file or third-party
-graphic is shipped with the app.
+The five hints at the bottom carry the real PlayStation button art - X, L1/R1,
+the triangle, the d-pad and O - instead of lettered pills. The art is baked into
+`app/hz120cfg/src/padart.c` as pixel arrays: 44x44 for X, O and the triangle,
+48x30 for the shoulder buttons, 48x48 for the d-pad, one `0xAARRGGBB` word per
+pixel with the coverage in the high byte. `gfx_blit_a()` blends by that byte, so
+the transparent corners of the art let the panel show through. Nothing is
+decoded on the console - the art is plain `const` arrays like the font, and no
+image file or third-party graphic is shipped with the app. The triangle is the
+one SVG in the repo root (`PlayStation_button_Triangle.svg`): its circle,
+gradient stops and two triangle paths (`#068C85` glyph) rasterised at 44x44.
 
 ```
-ENABLE / DISABLE      CAP: L1 LOWER / R1 HIGHER      MOVE      EXIT
-     (X)                  (L1) (R1)          (d-pad)     (O)
+ENABLE / DISABLE   CAP LOWER / HIGHER   GET PRESET    MOVE    EXIT
+     (X)               (L1) (R1)          (triangle) (d-pad)  (O)
 ```
+
+`GET PRESET` is the repo's recommended settings for the card under the cursor:
+Triangle fetches `games/<TITLE_ID>/<TITLE_ID>.ini` and applies it
+([docs/remote.md](remote.md)); with no network the hint still reads the same,
+the message line just says the fetch failed.
 
 The panel itself is a rounded glass rect with a vertical gradient
 (`COL_FOOT_TOP` -> `COL_FOOT_BOT`) and a 3 px teal-to-blue strip along its top
@@ -129,6 +140,15 @@ its right the name (`FONT_M`, two lines of at most `TILE_TEXT_W`), the title id
 flip-rate cap, `CAP 60 FPS` (or 120 / 40 / 30) in the accent colour when set and
 `CAP OFF` in grey - `ui_cap_label()` in `ui.c`, driven by `ui_cap_cycle`
 (ascending, OFF / 30 / 40 / 60 / 120: R1 steps forward, L1 back).
+
+Right of the title id sits the **`PRESET`** tag (`draw_tag()`, `TILE_TAG_H` /
+`TILE_TAG_PAD` in `config.h`): a small pill on the same row, drawn from
+`Title.preset` - teal `PRESET` when the repo has settings this card does not
+hold yet, a quiet `PRESET OK` (`COL_OFF` / `COL_DIM`) when the card already is
+the recommendation, nothing when the title has no preset or the console was
+offline. The tag is the only mark on a card that is not about the console's own
+state, and it is deliberately small: the frame colour still carries 120 Hz on /
+off ([docs/remote.md](remote.md)).
 
 A one-line name is not left up at the top with a hole under it: `wrap2()` decides
 the line count first, and a title that fits in one line is drawn in the second
@@ -181,6 +201,25 @@ these values (`logs/preview1..3.png`), and that script needs no console.
 `gfx.h` has the three primitives the look is made of: `gfx_mix(a, b, w)` (blend
 two colours), `gfx_grad_h()` / `gfx_grad_v()` (lerped rect) and the rounded
 `gfx_round_grad_v()` / `gfx_pill_grad_h()`.
+
+---
+
+## The update prompt
+
+Not a screen of the grid: `ui_draw_update()` (called by `main.c` right after the
+first frame, when `build/latest.txt` names a newer build) draws the same
+backdrop and header chips and one glass panel in the middle - the cursor card's
+glass, halo and 3 px frame, one size up (1040x400). Three states:
+
+| state | panel says |
+|---|---|
+| `UI_UPD_OFFER` | `UPDATE AVAILABLE`, `THIS BUILD 1.0.3 -> 1.0.4`, `PLUGIN hz120.prx + APP .pkg`, `(X) UPDATE NOW  (O) NOT NOW`, a `FROM GITHUB - SHA256 CHECKED BEFORE INSTALL` footnote |
+| `UI_UPD_BUSY` | the same heading and versions, the line under the bar (`DOWNLOADING PLUGIN  4096 / 90 KB`), the percentage at the right end of the bar's row, and a 720x22 pill bar filled teal-to-accent |
+| `UI_UPD_RESULT` | the outcome in `FONT_M` (`UPDATED TO 1.0.4 - RESTART THE APP`) and `(O) CONTINUE` |
+
+`logs/preview5..7_small.png` are those three - `tools/uipreview.py` renders
+them, so the panel can be judged without a console. The header keeps the yellow
+`UPDATE 1.0.4` chip on all three.
 
 ---
 

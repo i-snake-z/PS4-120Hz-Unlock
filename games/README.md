@@ -15,8 +15,13 @@ for each game, and the place to add the next title.
 
 ## Using one
 
-The short way is the app: **X** switches 120 Hz on for the title, **R1/L1** step
-the cap - those two writes are all an `.ini` here contains.
+The short way is the app, with nothing copied at all: the list of titles here is
+in `games/index.txt` (written by `tools/mkgames.py`), so a card for one of them
+carries the **`PRESET`** tag - press **Triangle** on it and the app fetches
+`games/<TITLE_ID>/<TITLE_ID>.ini`, writes its `hz120=` / `cap=` and stamps
+`trust=` for your TV ([docs/remote.md](../docs/remote.md)). The long way, if you
+prefer the buttons: **X** switches 120 Hz on for the title, **R1/L1** step the
+cap - those two writes are all an `.ini` here contains.
 
 By hand, over FTP:
 

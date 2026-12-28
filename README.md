@@ -24,6 +24,12 @@ Slim); it is simply not tested on one here.
   both ends. All it does in the background is write two text files
   (`/data/hz120/<TITLE_ID>.ini` and the title's line in
   `/data/GoldHEN/plugins.ini`); it never changes the display itself.
+  Two things it fetches from this repo over HTTPS: a card whose game is in
+  [games/](games/README.md) carries a **`PRESET`** tag and **Triangle** applies
+  the settings measured for it (stamping `trust=` for your TV), and at startup
+  it checks `build/latest.txt` and **offers a newer build** - the plugin and
+  the app - with X, installing nothing unless you say yes
+  ([docs/remote.md](docs/remote.md)).
 
 **Both jobs are one plugin.** The 120 Hz switch *and* the frame-rate cap live in
 `hz120.prx` (the cap is the `cap=` key of the title's ini). It is **not** a
@@ -200,6 +206,19 @@ title's line in `/data/GoldHEN/plugins.ini`. The top bar shows `PLUGIN OK` when
 `/data/GoldHEN/plugins/hz120.prx` is in place - `PLUGIN MISSING` in red means
 step 1 has not been done.
 
+A card whose game has a measured `.ini` in [games/](games/README.md) shows a
+teal **`PRESET`** tag (grey **`PRESET OK`** when the card already is that
+preset, TV included): press **Triangle** on it and the app fetches
+`games/<TITLE_ID>/<TITLE_ID>.ini`, writes its `hz120=` / `cap=` and stamps
+`trust=` for your TV - one button instead of setting the two by hand. Without
+a network there are simply no tags, and nothing else changes.
+
+When the repo's `build/latest.txt` names a newer version than the app, the first
+screen after loading asks `UPDATE AVAILABLE - (X) UPDATE NOW / (O) NOT NOW`;
+**X** downloads the plugin and the package, checks both against the sizes and
+sha256 in the manifest and installs them, **O** leaves it for the next start
+(the header keeps an `UPDATE n.n.n` chip for the session).
+
 The list is read when the app starts, so a game installed while the app is
 sitting in the background appears after closing (**O**) and reopening it. The
 grid holds 512 titles; if a library ever fills that, the message line says
@@ -218,6 +237,7 @@ cap (if on) follows the refresh.
 |---------|-----------------------------------------------|
 | X       | 120 Hz on/off for the selected game           |
 | L1 / R1 | frame-rate cap: R1 higher, L1 lower          |
+| Triangle | apply the repo's recommended settings for the selected game (needs the `PRESET` tag) |
 | d-pad   | move the cursor between games                 |
 | O       | exit                                          |
 
@@ -267,6 +287,8 @@ v0.5.4, GNU make, Git and a checkout of the
 .\build.ps1                # plugin + settings app (+ .pkg)
 .\build.ps1 -Target plugin # just hz120.prx
 .\build.ps1 -Target cfg    # just the settings app + .pkg
+python tools\mkbuild.py    # build/: the two artefacts + latest.txt, the update the app offers
+python tools\mkgames.py    # games/index.txt from the games/ folders, for the PRESET tags
 ```
 
 ---
@@ -278,8 +300,10 @@ v0.5.4, GNU make, Git and a checkout of the
 | `tools/deploy.py` | copies `hz120.prx` to the console over FTP, edits `plugins.ini`, writes `<TITLE_ID>.ini` - sets up one game without the app |
 | `tools/klogrec.py` | records the console's klog (TCP 3232) |
 | `tools/pkgcheck.py` | checks a `.pkg`, hashes the eboot, verifies the console's copy over FTP |
-| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..3.png` |
+| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..7.png`; also runs the A-Z rule and the sha256 test vectors |
 | `tools/mkfont.py` | regenerates the app's bitmap font |
+| `tools/mkgames.py` | writes `games/index.txt` from the `games/` folders (the app's `PRESET` tags) |
+| `tools/mkbuild.py` | writes `build/` + `latest.txt` from the artefacts `build.ps1` made (the app's update check) |
 | `tools/dt_sites.py` | scans an eboot dump (written by the plugin's `/data/hz120/dump` marker) for the `1/60` and `60.0` immediates -> a site list |
 | `tools/mkpatch.py` | turns such a site list into a GoldHEN game-patch XML (`/data/GoldHEN/patches/xml/<TITLE_ID>.xml`) |
 
@@ -294,6 +318,9 @@ v0.5.4, GNU make, Git and a checkout of the
 - [docs/build.md](docs/build.md) - toolchain setup, build, console install, klog
   and FTP details
 - [docs/ui.md](docs/ui.md) - the app's design: cards, header chips, colours
+- [docs/remote.md](docs/remote.md) - the two HTTPS features: the `PRESET` tag and
+  Triangle, the `build/` manifest and the startup update prompt, what they do
+  not protect against
 
 ---
 
@@ -301,7 +328,10 @@ v0.5.4, GNU make, Git and a checkout of the
 
 [games/](games/README.md) holds one folder per title tested: the `.ini` that
 worked on it, ready to copy to `/data/hz120/`, and any GoldHEN patch that
-belongs with it in `/data/GoldHEN/patches/xml/`.
+belongs with it in `/data/GoldHEN/patches/xml/`. The app reads
+`games/index.txt` (written by `tools/mkgames.py`) at startup: those titles get
+the `PRESET` tag and **Triangle** applies their settings straight from the
+folder - no FTP, no copy ([docs/remote.md](docs/remote.md)).
 
 ---
 

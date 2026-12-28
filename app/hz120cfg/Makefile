@@ -12,13 +12,18 @@
 # "HZ120CFG1" (letters after the digits) with CE-32957-6. Every installed
 # homebrew title here follows that shape (PLUG00001, PKGI13337, APOL00004).
 TITLE       := PS4 120Hz Unlock
-VERSION     := 01.03
+VERSION     := 01.04
 TITLE_ID    := HZCF00001
 CONTENT_ID  := IV0000-HZCF00001_00-HZ120CFG00000000
 
 # Libraries linked into the ELF.
+#   SceNet / SceSsl / SceHttp / SceSysmodule: the two HTTPS features (net.c) -
+#   the preset index and the update manifest come off GitHub's raw files, and
+#   the sysmodules have to be loaded before sceNetInit/sceSslInit/sceHttpInit.
+#   SceAppInstUtil: installing the downloaded .pkg (update prompt, main.c).
 LIBS        := -lc -lkernel -lSceVideoOut -lScePad -lSceUserService \
-               -lSceSystemService -lSceAvSetting
+               -lSceSystemService -lSceAvSetting \
+               -lSceNet -lSceSsl -lSceHttp -lSceSysmodule -lSceAppInstUtil
 
 # User modules that must sit beside eboot.bin inside the package (the kernel
 # refuses to exec without them and the console reports that as "the data is
