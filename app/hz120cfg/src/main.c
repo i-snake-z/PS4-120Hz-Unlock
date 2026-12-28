@@ -327,10 +327,62 @@ static void preset_mark(Title *t, const Env *env)
  * Installer lists - and the screen says to install it from there.
  */
 
-/* Copy `src` over `dst` in 64 KB blocks; 0 = all of it is there. Puts a
- * verified download where the app itself cannot write (the plugins folder, the
- * package installer's directory) while the credential window is open. */
-static int file_copy(const char *src, const char *dst)
+/* ----------------------------------------------------------------- files --- */
+
+/*
+ * What the files this app puts into the console's own folders have to look
+ * like.
+ *
+ * A file fopen("wb") creates is 0666. In /data/GoldHEN/plugins that is not
+ * enough: GoldHEN's plugins loader opens the prx with the access check of the
+ * title that is starting up, and the load of a 0666 file fails with
+ *
+ *     [rtld] ERROR self_load_shared_object:1643: VOP_ACCESS() error
+ *            (path=/data/GoldHEN/plugins/hz120.prx)
+ *     [GoldHEN] <Plugins Loader> Error loading Plugin … 0x8002000d (EACCES)
+ *
+ * - the game then runs at 60 Hz and the plugin never runs at all (klog of a
+ * CUSA03173 run right after an in-app update; docs/remote.md, "The plugin has
+ * to be executable"). Every plugin that already sits in that folder, from the
+ * FTP uploads up, is 0777, so the copy goes in as 0777 too: the mode is set
+ * while the file is still empty, and a copy that cannot be given it fails
+ * instead of leaving a plugin that loads for nobody.
+ *
+ * The .pkg needs none of that - Package Installer runs as root and only reads
+ * it - so it is staged the way an FTP upload arrives, 0666 (mode 0 below).
+ */
+#define FILE_MODE_PRX 0777
+
+/* The plugin already on the console may be a 0666 file: every app build up to
+ * 1.0.4 wrote it with a plain fopen() and the loader refused it. The
+ * credential window is open for store_load() anyway, so the mode is repaired on
+ * every start - one chmod, nothing at all when it is 0777 already - and a game
+ * started after the app works again without an update having to run first.
+ * 1 = the file is there, which is what Env.prx and the PLUGIN OK chip read. */
+static int prx_ready(void)
+{
+	OrbisKernelStat st;
+	int32_t         rc;
+
+	if (sceKernelStat(HZ_PRX, &st) != 0)
+		return store_prx_present();
+	if ((st.st_mode & 0777) == FILE_MODE_PRX)
+		return 1;
+	rc = sceKernelChmod(HZ_PRX, (OrbisKernelMode)FILE_MODE_PRX);
+	if (rc == 0)
+		LOGI("plugin mode 0%03o -> 0%03o (%s)", (unsigned)(st.st_mode & 0777),
+		     (unsigned)FILE_MODE_PRX, HZ_PRX);
+	else
+		LOGE("plugin mode 0%03o, chmod 0%03o = 0x%08X (%s)",
+		     (unsigned)(st.st_mode & 0777), (unsigned)FILE_MODE_PRX, rc, HZ_PRX);
+	return 1;
+}
+
+/* Copy `src` over `dst` in 64 KB blocks, with `mode` on the copy (0 = as
+ * fopen() makes it, 0666); 0 = all of it is there. Puts a verified download
+ * where the app itself cannot write (the plugins folder, the package
+ * installer's directory) while the credential window is open. */
+static int file_copy(const char *src, const char *dst, int mode)
 {
 	static char buf[65536];
 	FILE       *in = fopen(src, "rb"), *out;
@@ -344,17 +396,25 @@ static int file_copy(const char *src, const char *dst)
 		fclose(in);
 		return -1;
 	}
-	while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
-		if (fwrite(buf, 1, n, out) != n) {
+	if (mode != 0) {
+		int32_t rc = sceKernelChmod(dst, (OrbisKernelMode)mode);
+
+		if (rc != 0) {
+			LOGE("chmod %s to 0%03o = 0x%08X", dst, (unsigned)mode, rc);
 			ok = -1;
-			break;
 		}
+	}
+	while (ok == 0 && (n = fread(buf, 1, sizeof(buf), in)) > 0) {
+		if (fwrite(buf, 1, n, out) != n)
+			ok = -1;
 	}
 	if (ok == 0 && ferror(in))
 		ok = -1;
 	if (fclose(out) != 0)
 		ok = -1;
 	fclose(in);
+	if (ok != 0)
+		remove(dst);           /* a partial or non-executable file is no file */
 	return ok;
 }
 
@@ -391,7 +451,7 @@ static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen, c
 		return -1;
 	}
 	had = gh_jailbreak(&jb);
-	r = file_copy(tmp, HZ_PRX);
+	r = file_copy(tmp, HZ_PRX, FILE_MODE_PRX);
 	if (had)
 		gh_unjailbreak(&jb);
 	remove(tmp);
@@ -400,7 +460,7 @@ static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen, c
 		snprintf(msg, (size_t)msgn, "%s", line);
 		return -1;
 	}
-	LOGI("plugin updated to %s (%s)", b->ver, HZ_PRX);
+	LOGI("plugin updated to %s (%s, mode 0%03o)", b->ver, HZ_PRX, (unsigned)FILE_MODE_PRX);
 
 	/* the app: verified download, then staged in the folder Settings ->
 	 * Package Installer lists. The app does not try to install it - the
@@ -417,7 +477,7 @@ static int update_install(Upd *u, const RemoteBuild *b, char *line, int linen, c
 	UPD_SHOW("SAVING APP", 100, "SAVING APP TO /DATA/PKG");
 	had = gh_jailbreak(&jb);
 	(void)mkdir(PKG_DIR, 0777);
-	r = file_copy(tmp, pkg);
+	r = file_copy(tmp, pkg, 0);   /* 0666 like an FTP upload: the installer reads it */
 	if (had)
 		gh_unjailbreak(&jb);
 	remove(tmp);
@@ -462,7 +522,7 @@ int main(void)
 
 		LOGI("credential window: %d", had);
 		n = store_load(list, STORE_MAX_TITLES, &dropped);
-		env.prx = store_prx_present();
+		env.prx = prx_ready();      /* 0777 the plugin an older build left 0666 */
 		if (had)
 			gh_unjailbreak(&jb);
 	}

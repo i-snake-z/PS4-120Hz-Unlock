@@ -193,7 +193,16 @@ hands a fake-SELF back *decrypted*, so `SIZE`/`RETR` (and any client that lists
 it afterwards) report an unpacked ELF - 115,056 bytes instead of the 92,224 that
 were written. `LIST` shows the real on-disk size and the console loads the file
 correctly; the plugin's own log (`/data/hz120/hz120-<TITLE_ID>.log`, line 1:
-`plugin_load 1.0.4 ...`) is the proof of what actually ran.
+`plugin_load 1.0.5 ...`) is the proof of what actually ran.
+
+The mode has to be right, though: GoldHEN's plugins loader opens the prx with an
+access check, and a file **without the execute bit** is refused with
+`VOP_ACCESS() error` / `Error code 0x8002000d` in the klog - the game then runs
+at 60 Hz and the plugin never loads. GoldHEN's FTP server (and the `curl`
+command above) create the file `0777`, so that path is fine; a copy made by
+FileZilla or PS4 Xplorer needs `chmod 777` (FileZilla: right click -> File
+attributes -> `777`). The app sets the mode itself for the plugin it writes and
+repairs it on every start, so the in-app update never has this problem.
 
 ### 2. Install the app
 
@@ -223,8 +232,9 @@ a network there are simply no tags, and nothing else changes.
 When the repo's `build/latest.txt` names a newer version than the app, the first
 screen after loading asks `UPDATE AVAILABLE - (X) UPDATE NOW / (O) NOT NOW`;
 **X** downloads the plugin and the package, checks both against the sizes and
-sha256 in the manifest, replaces `/data/GoldHEN/plugins/hz120.prx` and puts the
-`.pkg` in `/data/pkg/` - the screen then says `PLUGIN UPDATED - APP IN /DATA/PKG`
+sha256 in the manifest, replaces `/data/GoldHEN/plugins/hz120.prx` (chmod'ed to
+`0777` as it is written - the mode the loader needs) and puts the `.pkg` in
+`/data/pkg/` - the screen then says `PLUGIN UPDATED - APP IN /DATA/PKG`
 and installing it is **Settings -> Package Installer**, like any other package
 (the app never installs itself; [docs/remote.md](docs/remote.md) has the three
 measured reasons). **O** leaves the offer for the next start (the header keeps

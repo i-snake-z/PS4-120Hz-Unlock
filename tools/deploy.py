@@ -207,17 +207,26 @@ def upload_prx(ftp: ftplib.FTP) -> None:
     unpacked ELF - a 92,224-byte prx reads back as 115,056 bytes with a
     different sha256. LIST reports the bytes that were actually stored, which
     is what this compares. What the console really loaded is in the plugin's
-    own log: `[hz120] plugin_load 1.0.4 ...` for each title it runs in
+    own log: `[hz120] plugin_load 1.0.5 ...` for each title it runs in
     (/data/hz120/hz120-<TITLE>.log, see --pull).
+
+    The file is chmod'ed 777 after the STOR: GoldHEN's plugins loader opens the
+    prx with an access check and refuses a file without the execute bit
+    (VOP_ACCESS() error / 0x8002000d in the klog, docs/remote.md). STOR already
+    lands 0777 on this server; the chmod keeps that true if it ever does not.
     """
     if not PRX.is_file():
         raise SystemExit(f"missing {PRX} - run .\\build.ps1 -Target plugin first")
     data = PRX.read_bytes()
     ftp.storbinary("STOR " + REMOTE_PRX, io.BytesIO(data))
+    try:
+        ftp.sendcmd("SITE CHMOD 777 " + REMOTE_PRX)
+    except ftplib.error_perm:
+        pass
     got = remote_size(ftp, REMOTE_PRX)
     if got != len(data):
         raise SystemExit(f"upload size mismatch: console has {got}, local is {len(data)}")
-    print(f"  {REMOTE_PRX} <- {PRX.name} ({len(data):,} B, verified)")
+    print(f"  {REMOTE_PRX} <- {PRX.name} ({len(data):,} B, 0777, verified)")
 
 
 def write_title_cfg(ftp: ftplib.FTP, title: str, hz120: int, cap: int) -> None:

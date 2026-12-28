@@ -79,13 +79,13 @@ just produced + `common/hzver.h` (it refuses to run when `hzver.h` and the
 Makefile's `VERSION` disagree):
 
 ```
-version=1.0.4
+version=1.0.5
 prx=hz120.prx
 prx_size=92224
-prx_sha256=dcd499e7db89c7acf8e345537482436b66ef89555afc4a49e4f386b462eb1a31
+prx_sha256=7009332b9234358c9d3bc14119c9783a699d2bc3cc3a03f7f8473254de648ff6
 pkg=IV0000-HZCF00001_00-HZ120CFG00000000.pkg
 pkg_size=6619136
-pkg_sha256=cedda6d225a94f7525c265596643d671b4b1f4cb02a66ebb99efc8081a5d359a
+pkg_sha256=d7da628c3c241503e16b57f8c0ea680decb9c20fdc20f7e559823aac378acc54
 ```
 
 At startup, after the grid is already on screen (`main.c`):
@@ -97,23 +97,24 @@ At startup, after the grid is already on screen (`main.c`):
 
    ```
    UPDATE AVAILABLE
-   THIS BUILD 1.0.3   ->   1.0.4
+   THIS BUILD 1.0.5   ->   1.0.6
    PLUGIN hz120.prx  +  APP .pkg
    (X) UPDATE NOW      (O) NOT NOW
    ```
 
-   **O** dismisses it for this session - the header keeps a yellow `UPDATE 1.0.4`
+   **O** dismisses it for this session - the header keeps a yellow `UPDATE 1.0.6`
    chip, and the next start asks again. Nothing is downloaded.
 3. **X** runs `update_install()`:
    - `build/<prx>` is downloaded into `/data/hz120/hz120.new` while the progress
      panel is up (one redraw per 64 KB block), **size and sha256 are checked
      against the manifest**, and only then is it copied over
      `/data/GoldHEN/plugins/hz120.prx` (inside the GoldHEN credential window,
-     like every other write to `/data/GoldHEN`). The klog says
-     `plugin updated to 1.0.4 (/data/GoldHEN/plugins/hz120.prx)`.
+     like every other write to `/data/GoldHEN`) and chmod'ed to 0777 as it is
+     created - see "The plugin has to be executable" below. The klog says
+     `plugin updated to 1.0.6 (/data/GoldHEN/plugins/hz120.prx, mode 0777)`.
    - `build/<pkg>` is downloaded into `/data/hz120/update.pkg` the same way,
      verified the same way, and copied to `/data/pkg/IV0000-….pkg` - the folder
-     Settings -> Package Installer lists (`app 1.0.4 staged at …`). The app does
+     Settings -> Package Installer lists (`app 1.0.6 staged at …`). The app does
      **not** install it: see "Why the app never installs itself" below.
    - The result screen says `PLUGIN UPDATED - APP IN /DATA/PKG`, and after
      **O** the grid's message line carries the next step:
@@ -125,6 +126,44 @@ At startup, after the grid is already on screen (`main.c`):
 
 `build/latest.txt` is the only thing the prompt trusts for "is there something
 newer"; the sha256 protects the transfer (see the next section).
+
+### The plugin has to be executable
+
+A file that `fopen("wb")` creates is **0666** - and GoldHEN's plugins loader
+refuses such a file. Measured: an in-app update wrote `hz120.prx`, the next
+CUSA03173 launch logged
+
+```
+[GoldHEN] <Plugins Loader> Starting /data/GoldHEN/plugins/hz120.prx
+[rtld] <636> ERROR self_load_shared_object:1643: VOP_ACCESS() error (path=/data/GoldHEN/plugins/hz120.prx)
+[rtld] <636> syscall load_prx failed due to 0x0000000d
+[GoldHEN] <Plugins Loader> Error loading Plugin /data/GoldHEN/plugins/hz120.prx! Error code 0x8002000d (-2147352563)
+[GoldHEN] <Plugins Loader> Loaded 0 plugin(s)
+```
+
+`0x8002000d` is `EACCES`: the access check is done as the title that is
+starting, the file had no execute bit, and the plugin never ran - the game
+stayed at 60 Hz. Every plugin already in `/data/GoldHEN/plugins` (the FTP
+uploads) is `0777`; the two files that were `0666` were exactly the two this app
+had written itself.
+
+Builds before **1.0.5** copied the download with a plain `fopen("wb")` and so
+left 0666 (the `.pkg` in `/data/pkg` too - harmless there: Package Installer
+runs as root and only reads it). 1.0.5 does both halves:
+
+- `file_copy()` in `main.c` takes the mode now and sets it with
+  `sceKernelChmod()` while the plugin copy is still empty; a copy that cannot
+  get 0777 is removed and reported as `COULD NOT WRITE THE PLUGIN FILE`
+  instead of leaving a plugin that loads for nobody;
+- `prx_ready()` runs at every start inside the credential window that
+  `store_load()` opens anyway: if `/data/GoldHEN/plugins/hz120.prx` is not 0777
+  it chmods it and logs `plugin mode 0666 -> 0777 (…)`. So a console that
+  already has a 0666 plugin is repaired the first time the app starts, without
+  another update or an FTP client.
+
+The `.pkg` is left at 0666 on purpose (read-only use); nothing else in
+`/data/hz120` or `/data/GoldHEN/plugins.ini` needs a mode, GoldHEN opens those
+as root.
 
 ### Why the app never installs itself
 
@@ -208,13 +247,15 @@ net: load NET   = 0x00000000      the three sysmodules, then the contexts
 net: ready (mem 3001, ssl 2, http 2)
 remote: base from /data/hz120/remote.txt: http://…   only when that file is used
 remote: index: 5 preset(s) of 450 bytes
-remote: latest is 1.0.4, this build is 1.0.3 (prx 92224 B, pkg 6619136 B)
+remote: latest is 1.0.6, this build is 1.0.5 (prx 92224 B, pkg 6619136 B)
 remote: CUSA03173: hz120=1 cap=40 (396 bytes)          Triangle
 remote: hz120.prx: 92224 bytes, sha256 verified          X on the prompt
 remote: IV0000-…pkg: 6619136 bytes, sha256 verified      X on the prompt
 net: TLS verify 0x… - accepted                           when a chain fails
-plugin updated to 1.0.4 (/data/GoldHEN/plugins/hz120.prx)
-app 1.0.4 staged at /data/pkg/IV0000-…pkg (6619136 bytes)
+plugin updated to 1.0.6 (/data/GoldHEN/plugins/hz120.prx, mode 0777)
+app 1.0.6 staged at /data/pkg/IV0000-…pkg (6619136 bytes)
+plugin mode 0666 -> 0777 (/data/GoldHEN/plugins/hz120.prx)   start, only when wrong
+chmod /data/GoldHEN/plugins/hz120.prx to 0777 = 0x…     the mode could not be set
 cannot write /data/pkg/IV0000-…pkg                       only when the copy fails
 ```
 
@@ -226,7 +267,7 @@ cannot write /data/pkg/IV0000-…pkg                       only when the copy fa
 .\build.ps1                       # plugin + app
 python tools\mkbuild.py           # copies the two artefacts into build/, writes latest.txt
 git add build && git commit ...   # the manifest and the binaries go in together
-git tag v1.0.4 && git push --tags # notes and assets as before
+git tag v1.0.5 && git push --tags # notes and assets as before
 ```
 
 An app only ever offers a build whose `version=` is **greater** than its own

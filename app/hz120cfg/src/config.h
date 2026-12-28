@@ -31,7 +31,7 @@
 #define APP_NAME    "hz120cfg"   /* internal id: log tag, dmem name */
 #define APP_VERSION HZ120_VERSION /* common/hzver.h: the release, same one the plugin
                                    * logs; the .pkg's own number is VERSION in the
-                                   * Makefile (01.03) - bump both together */
+                                   * Makefile (01.05) - bump both together */
 
 /* The grid lists games, not everything installed. store.c leaves a title out
  * when it is not a retail one: the title id is not CUSA and the content id in

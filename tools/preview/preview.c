@@ -21,6 +21,10 @@
 
 #define N_TITLES 27
 
+/* The build the update screens offer: anything newer than the app's own
+ * HZ120_VERSION (config.h), so the rendered prompt reads like the real one. */
+#define UPD_VER "1.0.6"
+
 static Title g_list[N_TITLES] = {
 	{ "APOL00004", "Apollo Save Tool", 1, 40, 0x71CC4D27u, 1, 1 },
 	{ "BLUR00001", "JkFlow", 0, 0, 0, 0, 0 },
@@ -331,13 +335,13 @@ int preview_main(void)
 	/* the update prompt (main.c's startup check): the offer, the progress
 	 * panel of a download, and the result line, with the header's yellow
 	 * UPDATE chip on all three */
-	snprintf(env.upd, sizeof(env.upd), "1.0.4");
-	ui_draw_update((uint8_t *)g_fb, &env, "1.0.4", UI_UPD_OFFER, 0, "");
+	snprintf(env.upd, sizeof(env.upd), UPD_VER);
+	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_OFFER, 0, "");
 	write_ppm("logs/preview5.ppm");
-	ui_draw_update((uint8_t *)g_fb, &env, "1.0.4", UI_UPD_BUSY, 37,
+	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_BUSY, 37,
 	               "DOWNLOADING APP  4096 / 6464 KB");
 	write_ppm("logs/preview6.ppm");
-	ui_draw_update((uint8_t *)g_fb, &env, "1.0.4", UI_UPD_RESULT, 0,
+	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_RESULT, 0,
 	               "PLUGIN UPDATED - APP IN /DATA/PKG");
 	write_ppm("logs/preview7.ppm");
 	env.upd[0] = 0;

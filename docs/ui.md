@@ -78,7 +78,7 @@ colour, the label in a lightened tint of it:
   every title - so the version stays unknown (`0xffffffff`) and the badge stays
   dark on a working install. The klog line reads
   `goldhen=0xffffffff (cmd 0 silent, credential door ok)`.
-- `UPDATE 1.0.4` (yellow) - only while `build/latest.txt` names a newer build
+- `UPDATE 1.0.6` (yellow) - only while `build/latest.txt` names a newer build
   than this one (`remote.c`, `Env.upd`). It sits on the prompt screen too and
   stays for the rest of the session after **O** declines the offer; a restart
   asks again ([docs/remote.md](remote.md)).
@@ -213,13 +213,13 @@ glass, halo and 3 px frame, one size up (1040x400). Three states:
 
 | state | panel says |
 |---|---|
-| `UI_UPD_OFFER` | `UPDATE AVAILABLE`, `THIS BUILD 1.0.3 -> 1.0.4`, `PLUGIN hz120.prx + APP .pkg`, `(X) UPDATE NOW  (O) NOT NOW`, a `FROM GITHUB - SHA256 CHECKED BEFORE INSTALL` footnote |
+| `UI_UPD_OFFER` | `UPDATE AVAILABLE`, `THIS BUILD 1.0.5 -> 1.0.6`, `PLUGIN hz120.prx + APP .pkg`, `(X) UPDATE NOW  (O) NOT NOW`, a `FROM GITHUB - SHA256 CHECKED BEFORE INSTALL` footnote |
 | `UI_UPD_BUSY` | the same heading and versions, the line under the bar (`DOWNLOADING PLUGIN  4096 / 90 KB`), the percentage at the right end of the bar's row, and a 720x22 pill bar filled teal-to-accent |
 | `UI_UPD_RESULT` | the outcome in `FONT_M` (`PLUGIN UPDATED - APP IN /DATA/PKG`) and `(O) CONTINUE` - the grid's message line behind it then says `PRESS O, THEN SETTINGS > PACKAGE INSTALLER TO INSTALL THE APP` (see "Why the app never installs itself" in [remote.md](remote.md)) |
 
 `logs/preview5..7_small.png` are those three - `tools/uipreview.py` renders
 them, so the panel can be judged without a console. The header keeps the yellow
-`UPDATE 1.0.4` chip on all three.
+`UPDATE 1.0.6` chip on all three.
 
 ---
 
