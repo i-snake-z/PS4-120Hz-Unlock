@@ -4,12 +4,11 @@ A **GoldHEN plugin + settings app** that make a retail **PS4** (Pro, Slim or
 base) output **1920x1080 @ 120 Hz** for the games you pick, with an optional,
 rock-steady **frame-rate cap**: 120, 60, 40 or 30 fps, or off.
 
-**Tested on a PS4 Pro** - FW 11.00, GoldHEN 2.4b18, a 1080p120 monitor - with
-**Bloodborne** (with the 60 fps patch; the 40 fps cap then pulls it down to 40),
-**Cuphead**, **Hollow Knight** and **Hollow Knight: Silksong** (120 Hz, no patch,
-normal speed) and **Red Dead Redemption 2** (`CUSA03041`, with GoldHEN's *Unlock
-FPS* patch). The [tested games](#tested-games) table at the end of this file has
-the per-title settings.
+**Tested on a PS4 Pro** - FW 11.00, GoldHEN 2.4b18, a 1080p120 monitor. Games
+that run at **120 fps**: Cuphead, Dead Cells, Hades, Hollow Knight, Hollow Knight:
+Silksong, God of War Sons of Sparta (90-120). Games held at **40 fps on a 120 Hz
+output**: Bloodborne, Crash Team Racing, DARK SOULS III, Red Dead Redemption 2,
+Sekiro. The [tested games](#tested-games) table has the per-title settings.
 It should work on a **base / Slim retail PS4** just the same - 120 Hz output comes
 from the firmware, not from Pro hardware (VCFG reports 1080p120 running on a PS4
 Slim); it is simply not tested on one here.
@@ -19,17 +18,13 @@ Slim); it is simply not tested on one here.
   touches the display: at game start it asks for 1080p120 and, if you want, holds
   the frame rate to the cap you picked (120, 60, 40 or 30 fps).
 - **`app/hz120cfg` - "PS4 120Hz Unlock"** - the settings app. It lists your games
-  as cards: **X** turns 120 Hz on/off for the selected game, **R1** steps the
-  frame-rate cap up and **L1** down - OFF / 30 / 40 / 60 / 120 fps, wrapping at
-  both ends. All it does in the background is write two text files
-  (`/data/hz120/<TITLE_ID>.ini` and the title's line in
-  `/data/GoldHEN/plugins.ini`); it never changes the display itself.
-  Two things it fetches from this repo over HTTPS: a card whose game is in
-  [games/](games/README.md) carries a **`PRESET`** tag and **Triangle** applies
-  the settings measured for it (stamping `trust=` for your TV), and at startup
-  it checks `build/latest.txt` and **offers a newer build** - the plugin and
-  the app - with X, downloading nothing unless you say yes
-  ([docs/remote.md](docs/remote.md)).
+  as cards: **X** turns 120 Hz on/off for the selected game, **R1 / L1** step the
+  frame-rate cap, **Triangle** applies the settings measured for a game (the
+  **`PRESET`** tag, from [games/](games/README.md)), **O** exits. All it does is
+  write two text files (`/data/hz120/<TITLE_ID>.ini` and the title's line in
+  `/data/GoldHEN/plugins.ini`); it never changes the display itself. From the
+  repo over HTTPS it also installs the plugin when it is missing and offers a
+  newer build at startup ([docs/remote.md](docs/remote.md)).
 
 **Both jobs are one plugin.** The 120 Hz switch *and* the frame-rate cap live in
 `hz120.prx` (the cap is the `cap=` key of the title's ini). It is **not** a
@@ -42,12 +37,9 @@ uses to hold a title at 30 fps. Use one or the other for a game, not both.
 
 ## Contents
 
-**Games:** [Tested games](#tested-games) - one row per title, the settings that
-work on it - and [Per-game settings](#per-game-settings) - the `.ini` files to
-copy to the console.
-
 - [Which cap to use](#which-cap-to-use)
-- [Why 40 fps at 120 Hz instead of 30 fps at 60 Hz (or 60 fps at 60 Hz)](#why-40-fps-at-120-hz-instead-of-30-fps-at-60-hz-or-60-fps-at-60-hz)
+- [Why 40 fps at 120 Hz instead of 30 fps at 60 Hz](#why-40-fps-at-120-hz-instead-of-30-fps-at-60-hz-or-60-fps-at-60-hz)
+- [Why an unstable 40-55 fps game feels better on 120 Hz than on 60 Hz](#why-an-unstable-40-55-fps-game-feels-better-on-120-hz-than-on-60-hz)
 - [Screenshots](#screenshots)
 - [What you need](#what-you-need)
 - [Install](#install)
@@ -67,24 +59,22 @@ copy to the console.
 
 **L1/R1** in the app steps a title's cap up and down a five-state list. **R1**
 moves forward (from OFF: 30, 40, 60, 120, OFF), **L1** moves back (from OFF:
-120, 60, 40, 30, OFF); both wrap, so either button always takes the next step
-from wherever the title is. Every nonzero state is a vblank divider a 120 Hz
-output holds exactly, so the frame pacing is the display's own:
+120, 60, 40, 30, OFF); both wrap. Every nonzero state is a vblank divider a
+120 Hz output holds exactly, so the frame pacing is the display's own:
 
 | cap | a flip every ... vblank | holds the title to | when |
 |---|---|---|---|
 | OFF | title's own choice | whatever the game asks for | the default - a title happy at 120 fps |
 | 30 | 4th | 30 fps | a title that wants 30 fps |
-| 40 | 3rd | 40 fps | 30 fps titles with a 60 fps patch (Bloodborne) - see below |
+| 40 | 3rd | 40 fps | a 30 fps title with a 60 fps patch (Bloodborne), or an unlocked one that cannot hold 60 - see below |
 | 60 | 2nd | 60 fps | **a title whose logic breaks at 120 fps**: the output stays 120 Hz, the game runs at the 60 it was written for |
-| 120 | 1st | 120 fps (1 : 1) | keep a title at 120 even if it sets a divider itself |
+| 120 | 1st | 120 fps (1 : 1) | no cap - keep a title at 120 even if it sets a divider itself |
 
 `cap=60` on a 120 Hz output is the safe setting for a game that misbehaves at
 120: each rendered frame is shown for 2 refreshes, so the game loop settles at
 its intended 60 frames per second while the HDMI link never leaves 1080p120. A
-title that already locks itself to 60 loses nothing - it gets a perfectly even
-cadence. A title whose logic steps a fixed 1/60 s per frame is the case for it:
-at 120 fps it runs at double speed, so it wants `cap=60` or 120 Hz off.
+title whose logic steps a fixed 1/60 s per frame is the case for it: at 120 fps
+it runs at double speed (Sonic Mania), so it wants `cap=60` or 120 Hz off.
 
 **What a cap cannot do:** it throttles *presentation*. A title that renders
 without waiting on its flips is not slowed down by it, and a title that reads the
@@ -103,41 +93,61 @@ leave 120 Hz off for that game.
 | screen refresh interval    | 16.7 ms         | 8.3 ms           | 16.7 ms         |
 | frame cadence              | even            | even - 120 / 40 = exactly 3 | even |
 
-How to read it: **time per game frame** is how long one drawn frame stays on
-screen - a new frame every 33.3 ms at 30 fps, every 25 ms at 40 fps, every 16.7 ms
-at 60 fps. **Screen refresh interval** is something else: it is how often the TV
-itself redraws the picture, whether or not the game has a new frame - 1/60 s =
-16.7 ms on a 60 Hz output, 1/120 s = 8.3 ms on a 120 Hz output. So at 40 fps on
-120 Hz each game frame is held for 3 screen redraws of 8.3 ms (3 × 8.3 = 25 ms);
-at 30 fps on 60 Hz for 2 redraws of 16.7 ms (2 × 16.7 = 33.3 ms); at 60 fps on
-60 Hz for exactly 1 (16.7 ms).
+**Time per game frame** is how long one drawn frame stays on screen; **screen
+refresh interval** is how often the TV redraws, with or without a new frame
+(16.7 ms on 60 Hz, 8.3 ms on 120 Hz). So 40 fps on 120 Hz = 3 redraws of 8.3 ms
+per frame (25 ms), 30 fps on 60 Hz = 2 redraws of 16.7 ms (33.3 ms).
 
 What that buys you in a game:
 
-- **33 % more frames than 30 fps - and exactly halfway to 60.** 40 fps is 67 % of
-  60 fps where 30 fps is 50 %. Look at the frame times: 25 ms sits dead centre
-  between 33.3 ms (30 fps) and 16.7 ms (60 fps), 8.3 ms from either. That is why
-  40 fps on 120 Hz feels much closer to 60 than to 30.
-- **Cheaper than 60 fps.** Every frame gets 50 % more time to render than at
-  60 fps (25 ms vs 16.7 ms) - 33 % fewer frames per second to draw. For a console
-  in a heavy title that is the difference between "holds 60" and "does not".
-- **Up to 8.3 ms less input lag than 30 fps.** A frame lasts 25 ms instead of
-  33.3 ms, so the picture follows your input that much sooner.
-- **Still perfectly even pacing.** 40 divides 120 exactly (every frame is shown
-  for 3 refreshes), so there is no judder and no uneven cadence - the evenness of
-  60 on 60, not the coarse steps of some in-between mode. That is what makes 40
-  the sweet spot on a 120 Hz output: 45 or 50 fps would not divide.
-- **The screen redraws twice as often.** A 120 Hz output refreshes every 8.3 ms
-  instead of 16.7 ms, so a finished frame reaches the screen sooner, and many
-  120 Hz TVs have a lower input-lag figure in their 1080p120 mode than at 60 Hz.
+- **33 % more frames than 30 fps - and exactly halfway to 60.** 25 ms sits dead
+  centre between 33.3 ms and 16.7 ms. That is why 40 fps on 120 Hz feels much
+  closer to 60 than to 30.
+- **Cheaper than 60 fps.** Every frame gets 50 % more time to render (25 ms vs
+  16.7 ms): the difference between "holds 60" and "does not".
+- **8.3 ms less input lag than 30 fps,** because a frame lasts 25 ms, not 33.3.
+- **Still perfectly even pacing.** 40 divides 120 exactly, so there is no judder -
+  the evenness of 60 on 60. 45 or 50 fps would not divide.
 
 The cap is the display's own vblank divider (`sceVideoOutSetFlipRate`): 40 fps on
 120 Hz means "every 3rd vblank", and no game code is modified.
 
 **The one catch:** the cap can only hold a game to 40 fps if the game can render
-faster than 30 in the first place. That is why every tested title uses a patch
-first - GoldHEN's *Unlock FPS* for RDR2, or the 60 fps patch for Bloodborne (the
-cap then overrides the 60 it asks for and keeps it at 40).
+faster than 30 in the first place. That is why the 40 fps titles either carry a
+GoldHEN patch first (RDR2's *Unlock FPS*, Bloodborne's 60 fps patch - the cap
+then overrides the 60 it asks for) or are already unlocked on the Pro (DARK SOULS
+III, Sekiro).
+
+---
+
+## Why an unstable 40-55 fps game feels better on 120 Hz than on 60 Hz
+
+Some unlocked games never hold a steady 60: they bounce around 40-55 fps. Those
+gain the most from a 120 Hz output, even with no cap at all (OFF / 120 fps).
+
+**1. Much smaller stutter jumps (better frame pacing).** A display can only show
+a frame on its own refresh boundary.
+
+- **At 60 Hz** one refresh is 16.7 ms. A frame that misses its boundary by even
+  1 ms waits for the *next* one, so the frame time jumps to 33.3 ms - a doubling
+  that reads as a harsh, obvious stutter.
+- **At 120 Hz** one refresh is 8.3 ms. A late frame only waits 8.3 ms more, and
+  frame times land on 8.3 ms steps: 16.7 ms (60 fps), 25 ms (40 fps), 33.3 ms
+  (30 fps). The same game now steps 16.7 -> 25 -> 33.3 ms instead of slamming
+  between 16.7 and 33.3 ms: half the jump, and a lower average frame time.
+
+**2. Lower input latency.** The display scans out a new picture every 8.3 ms
+instead of every 16.7 ms, so the moment the PS4 finishes a frame - your parry in
+Sekiro, a jump in DARK SOULS III - it reaches the screen sooner: about 4 ms less
+on average, up to 8.3 ms for a frame that would just have missed the 60 Hz
+boundary. Many 120 Hz TVs also measure a lower input lag in their 1080p120 mode
+than at 60 Hz.
+
+Add a cap and the pacing gets a floor too: `cap=40` holds every frame for
+exactly 3 refreshes (25 ms), `cap=60` for 2 (16.7 ms), so nothing slips past it.
+That is why DARK SOULS III and Sekiro are listed both ways in
+[tested games](#tested-games): `cap=40` for the steadiest result, 120 Hz alone
+(`cap=120`) for the smoothest one.
 
 ---
 
@@ -145,15 +155,13 @@ cap then overrides the 60 it asks for and keeps it at 40).
 
 **PS4 120Hz Unlock** - Bloodborne and Red Dead Redemption 2 with **120 HZ ON THIS
 TV** and a cap line (**CAP 40 FPS**; the screenshot predates the selectable cap
-and still reads **CAP AT 40 ON**). The header chip reads `1920X1080 @ 60 HZ` because the
-dashboard is at 60 Hz: the app only edits the ini files, it never changes the
-display itself.
+and reads **CAP AT 40 ON**). The header chip shows `1920X1080 @ 60 HZ` because the
+dashboard is at 60 Hz - the app only edits the ini files.
 
 ![PS4 120Hz Unlock](docs/img/app.jpg)
 
-**Bloodborne, 60 fps patch + `cap=40`** - GoldHEN's overlay (bottom left) reads
-**FPS 39.94**, and the monitor's own Information page reads **120 Hz** /
-**1920x1080 / 120 Hz**:
+**Bloodborne, 60 fps patch + `cap=40`** - GoldHEN's overlay reads **FPS 39.94** and
+the monitor's Information page reads **1920x1080 / 120 Hz**:
 
 ![Bloodborne at 40 fps on a 1920x1080 / 120 Hz output](docs/img/bloodborne-120hz.jpg)
 
@@ -161,24 +169,42 @@ display itself.
 
 ## What you need
 
-- **a retail PS4** - PS4 Pro (what it was tested on: FW 11.00, GoldHEN 2.4b18 with video output set to 1080p),
+- **a retail PS4** - PS4 Pro (what it was tested on: FW 11.00, GoldHEN 2.4b18),
   base or Slim (same firmware, same mechanism - just not tested here) - with
-  **GoldHEN**
+  **GoldHEN**, and the console's video output set to **1080p** (a PS4 Pro on a
+  4K TV outputs 2160p by default, and the 120 Hz mode only exists at 1080p - see
+  [step 3](#3-set-the-consoles-output-to-1080p))
 - a **TV / monitor that accepts 1080p120** on the HDMI input you use (switch that
   input to "Enhanced HDMI" / "HDMI 2.0" in the TV menu if it has such a setting)
-- two files - `plugin/build/hz120.prx` and
-  `app/hz120cfg/IV0000-HZCF00001_00-HZ120CFG00000000.pkg` - from the
-  [Releases](../../releases) page, or built yourself (see [Build](#build))
+- the app's `.pkg` (`IV0000-HZCF00001_00-HZ120CFG00000000.pkg`) from the
+  [Releases](../../releases) page, or built yourself (see [Build](#build)) - the
+  app fetches the plugin itself (step 1)
 
 ---
 
 ## Install
 
-### 1. Put the plugin in `/data/GoldHEN/plugins/`
+### 1. Install the app - it fetches the plugin itself
 
-`hz120.prx` has to sit in the folder GoldHEN loads plugins from:
-`/data/GoldHEN/plugins/hz120.prx`. Copy it there from the PC - FileZilla, PS4
-Xplorer, or curl against GoldHEN's FTP server (port 2121, anonymous):
+Copy the `.pkg` (`IV0000-HZCF00001_00-HZ120CFG00000000.pkg`) to the console (a
+USB stick, or `/data/pkg/` over FTP) and install it with
+**GoldHEN-> Debug Settings-> Package Installer**. A **PS4 120Hz Unlock** tile appears on the
+home screen.
+
+That is the plugin install too. At start the app looks for
+`/data/GoldHEN/plugins/hz120.prx` and, when it is not there, fetches
+`build/hz120.prx` from the repo, checks it against the size and sha256 in the
+manifest and writes it `0777` - the mode GoldHEN's loader needs. The message line
+then says `PLUGIN 1.0.4 INSTALLED FROM THE REPO` and the top bar reads
+`PLUGIN OK`. The console needs the internet **once**, on that first start; after
+that nothing is downloaded unless you accept an update.
+
+### 2. No internet on the console? Copy the plugin by hand
+
+`PLUGIN MISSING - NO MANIFEST FROM THE REPO` / `PLUGIN MISSING - DOWNLOAD FAILED`
+is what the app says when it could not reach GitHub. Copy `hz120.prx` into
+`/data/GoldHEN/plugins/` yourself - FileZilla, PS4 Xplorer, or curl against
+GoldHEN's FTP server (port 2121, anonymous):
 
 ```powershell
 curl.exe --ftp-method nocwd -T plugin\build\hz120.prx `
@@ -188,104 +214,77 @@ curl.exe --ftp-method nocwd -T plugin\build\hz120.prx `
 GoldHEN's FTP server serves one client at a time and stops answering after a
 session: toggle it off/on in GoldHEN's settings before you retry.
 
-One thing not to worry about: the prx is a fake-SELF, and GoldHEN's FTP server
-hands a fake-SELF back *decrypted*, so `SIZE`/`RETR` (and any client that lists
-it afterwards) report an unpacked ELF - 115,056 bytes instead of the 92,224 that
-were written. `LIST` shows the real on-disk size and the console loads the file
-correctly; the plugin's own log (`/data/hz120/hz120-<TITLE_ID>.log`, line 1:
-`plugin_load 1.0.4 ...`) is the proof of what actually ran.
+Two gotchas on the console (the klog lines are in [docs/build.md](docs/build.md)):
 
-The mode has to be right, though: GoldHEN's plugins loader opens the prx with an
-access check, and a file **without the execute bit** is refused with
-`VOP_ACCESS() error` / `Error code 0x8002000d` in the klog - the game then runs
-at 60 Hz and the plugin never loads. GoldHEN's FTP server (and the `curl`
-command above) create the file `0777`, so that path is fine; a copy made by
-FileZilla or PS4 Xplorer needs `chmod 777` (FileZilla: right click -> File
-attributes -> `777`). The app sets the mode itself for the plugin it writes and
-repairs it on every start, so the in-app update never has this problem.
+- **the mode has to be `0777`** - GoldHEN's loader refuses a file without the
+  execute bit (`VOP_ACCESS() error` / `Error code 0x8002000d` in the klog) and the
+  game then runs at 60 Hz. GoldHEN's FTP server and the `curl` line above write
+  `0777`; a FileZilla or PS4 Xplorer copy needs `chmod 777` (FileZilla: right
+  click -> File attributes -> `777`).
+- **the reported size can be wrong** - the prx is a fake-SELF and GoldHEN's FTP
+  hands it back *decrypted*, so `SIZE`/`RETR` report an unpacked ELF (115,056
+  bytes, not 92,224); `LIST` shows the real size and the console loads the file
+  fine. What actually ran is line 1 of `/data/hz120/hz120-<TITLE_ID>.log`
+  (`plugin_load 1.0.4 ...`).
 
-### 2. Install the app
+The app repairs the mode on every start, so a plugin it wrote itself never hits
+either problem.
 
-Copy `IV0000-HZCF00001_00-HZ120CFG00000000.pkg` to the console (a USB stick, or
-`/data/pkg/` over FTP) and install it with **Settings -> Package Installer**. A
-**PS4 120Hz Unlock** tile appears on the home screen.
+### 3. Set the console's output to 1080p
 
-### 3. Enable your games
+**The plugin changes the refresh rate only - it keeps the resolution the console
+is already outputting.** On a **PS4 Pro with a 4K TV** the shell is at
+**2160p @ 60 Hz**, so the plugin asks for 2160p @ 120 Hz, a mode the PS4 does not
+have: the console refuses it (`switch: ChangeOutputMode3 rc=0x809a0005 - the mode
+was NOT changed` in `/data/hz120/hz120-<TITLE_ID>.log`) and the game stays at
+4K60. Nothing breaks - 120 Hz simply does not happen.
+
+**Settings -> Sound and Screen -> Video Output Settings -> Resolution -> 1080p**
+(on a PS4 Pro, "Automatic" picks 2160p whenever the TV offers it). The console is
+then at 1080p60, and the plugin switches it to **1080p120** for each game you
+enabled - and back when the game closes. HDR on a PS4 Pro only exists at 2160p,
+so 1080p120 and HDR are one or the other.
+
+### 4. Enable your games
 
 Open **PS4 120Hz Unlock**. The grid lists the games installed on the console
 (homebrew is left out), A to Z by name. Move with the d-pad, press **X** on a
 game to turn 120 Hz on for it, **R1** to step the frame-rate cap up and **L1**
 to step it down (OFF / 30 / 40 / 60 / 120 fps), **O** to exit.
 
+| Button   | Does |
+|----------|------|
+| X        | 120 Hz on/off for the selected game |
+| L1 / R1  | frame-rate cap: R1 higher, L1 lower |
+| Triangle | apply the repo's recommended settings for the selected game (needs the `PRESET` tag) |
+| d-pad    | move the cursor between games |
+| O        | exit |
+
 That is the whole setup: the app writes `/data/hz120/<TITLE_ID>.ini` and the
 title's line in `/data/GoldHEN/plugins.ini`. The top bar shows `PLUGIN OK` when
-`/data/GoldHEN/plugins/hz120.prx` is in place - `PLUGIN MISSING` in red means
-step 1 has not been done. In that case the app fetches the plugin itself at
-startup (the `build/hz120.prx` the repo's manifest names, sha256 checked, written
-0777 - the mode GoldHEN's loader needs) and the message line says `PLUGIN 1.0.4
-INSTALLED FROM THE REPO`; it needs a network, and only when the file is not
-there at all.
+`/data/GoldHEN/plugins/hz120.prx` is in place; `PLUGIN MISSING` in red means the
+app could not fetch it either - copy it by hand
+([step 2](#2-no-internet-on-the-console-copy-the-plugin-by-hand)).
 
-A card whose game has a measured `.ini` in [games/](games/README.md) shows a
-teal **`PRESET`** tag (grey **`PRESET OK`** when the card already is that
-preset, TV included): press **Triangle** on it and the app fetches
-`games/<TITLE_ID>/<TITLE_ID>.ini`, writes its `hz120=` / `cap=` and stamps
-`trust=` for your TV - one button instead of setting the two by hand. Without
-a network there are simply no tags, and nothing else changes.
+A card whose game has a measured `.ini` in [games/](games/README.md) carries a
+**`PRESET`** tag: **Triangle** fetches `games/<TITLE_ID>/<TITLE_ID>.ini`, writes
+its `hz120=` / `cap=` and stamps `trust=` for your TV. When the repo names a
+newer build, the first screen offers it: **X** downloads the plugin and the
+`.pkg` (sizes and sha256 checked), and the package is installed by hand through
+**Settings -> Package Installer**. Everything the app fetches - presets, the
+plugin, the update, and the `/data/hz120/remote.txt` switch to a mirror or your
+own server - is in [docs/remote.md](docs/remote.md).
 
-When the repo's `build/latest.txt` names a newer version than the app, the first
-screen after loading asks `UPDATE AVAILABLE - (X) UPDATE NOW / (O) NOT NOW`;
-**X** downloads the plugin and the package, checks both against the sizes and
-sha256 in the manifest, replaces `/data/GoldHEN/plugins/hz120.prx` (chmod'ed to
-`0777` as it is written - the mode the loader needs) and puts the `.pkg` in
-`/data/pkg/`. The result panel then says `PLUGIN UPDATED - APP IN /DATA/PKG`,
-`CLOSE THE APP, THEN INSTALL THE NEW APP` / `SETTINGS > PACKAGE INSTALLER`, and
-offers **(X) CONTINUE** (back to the grid, the message line repeats the step)
-or **(O) EXIT** (closes the app, ready for the installer). Installing the
-package is **Settings -> Package Installer**, like any other package (the app
-never installs itself; [docs/remote.md](docs/remote.md) has the three measured
-reasons). **O** on the offer itself leaves it for the next start (the header
-keeps an `UPDATE n.n.n` chip for the session).
+The game list is read at app start: a game installed while the app is running
+appears after closing (**O**) and reopening. The grid holds 512 titles - if a
+library ever fills that, the message line says `LIST FULL: n TITLES, m LEFT OUT`.
 
-The list is read when the app starts, so a game installed while the app is
-sitting in the background appears after closing (**O**) and reopening it. The
-grid holds 512 titles; if a library ever fills that, the message line says
-`LIST FULL: n TITLES, m LEFT OUT` instead of leaving the rest out quietly.
-
-#### Where the app downloads from: `/data/hz120/remote.txt`
-
-Presets (Triangle), the plugin restore and the update all come from GitHub by
-default. To fetch from somewhere else instead - a mirror, or the repo folder
-served off a PC with `python -m http.server` - put one line in
-`/data/hz120/remote.txt`:
-
-```
-github                          the repo (the default; deleting the file does the same)
-http://192.168.1.50:8080/       your own server, URL ending in '/'
-```
-
-The file is read at every start, so switching is a one-line edit (FTP it, or
-`tools/deploy.py`); the klog says which base it took
-(`remote: base: GitHub …` / `remote: base from /data/hz120/remote.txt: …`).
-[docs/remote.md](docs/remote.md) has the details, including how to walk the
-update flow against your own copy with a fake `version=`.
-
-### 4. Start the game
+### 5. Start the game
 
 GoldHEN reads `plugins.ini` at every game launch, so nothing has to be restarted.
 Only the games you enabled get the plugin; everything else is untouched. The
-plugin switches the display to 1920x1080 @ 120 Hz, reads the mode back, and the
-cap (if on) follows the refresh.
-
-### Controls
-
-| Button  | Does                                          |
-|---------|-----------------------------------------------|
-| X       | 120 Hz on/off for the selected game           |
-| L1 / R1 | frame-rate cap: R1 higher, L1 lower          |
-| Triangle | apply the repo's recommended settings for the selected game (needs the `PRESET` tag) |
-| d-pad   | move the cursor between games                 |
-| O       | exit                                          |
+plugin switches the 1080p60 output of step 3 to 1920x1080 @ 120 Hz, reads the
+mode back, and the cap (if on) follows the refresh.
 
 ---
 
@@ -346,7 +345,7 @@ python tools\mkgames.py    # games/index.txt from the games/ folders, for the PR
 | `tools/deploy.py` | copies `hz120.prx` to the console over FTP, edits `plugins.ini`, writes `<TITLE_ID>.ini` - sets up one game without the app |
 | `tools/klogrec.py` | records the console's klog (TCP 3232) |
 | `tools/pkgcheck.py` | checks a `.pkg`, hashes the eboot, verifies the console's copy over FTP |
-| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..7.png`; also runs the A-Z rule and the sha256 test vectors |
+| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..7.png` |
 | `tools/mkfont.py` | regenerates the app's bitmap font |
 | `tools/mkgames.py` | writes `games/index.txt` from the `games/` folders (the app's `PRESET` tags) |
 | `tools/mkbuild.py` | writes `build/` + `latest.txt` from the artefacts `build.ps1` made (the app's update check) |
@@ -357,27 +356,20 @@ python tools\mkgames.py    # games/index.txt from the games/ folders, for the PR
 
 ## More docs
 
-- [docs/solution.md](docs/solution.md) - how it works: why a game process can ask
-  for a mode the shell does not offer, the patch design, the step list
-- [docs/safety.md](docs/safety.md) - blast radius, prohibitions, the countdown
-  contract
-- [docs/build.md](docs/build.md) - toolchain setup, build, console install, klog
-  and FTP details
-- [docs/ui.md](docs/ui.md) - the app's design: cards, header chips, colours
-- [docs/remote.md](docs/remote.md) - the two HTTPS features: the `PRESET` tag and
-  Triangle, the `build/` manifest and the startup update prompt, `remote.txt`
-  (GitHub or your own server), what they do not protect against
+[solution.md](docs/solution.md) - how it works (the mode switch, the cap hook,
+the approaches that failed) - [safety.md](docs/safety.md) - blast radius and the
+countdown contract - [build.md](docs/build.md) - toolchain, build, console
+install, klog and FTP - [ui.md](docs/ui.md) - the app's design -
+[remote.md](docs/remote.md) - presets, the update prompt, `remote.txt`.
 
 ---
 
 ## Per-game settings
 
 [games/](games/README.md) holds one folder per title tested: the `.ini` that
-worked on it, ready to copy to `/data/hz120/`, and any GoldHEN patch that
-belongs with it in `/data/GoldHEN/patches/xml/`. The app reads
-`games/index.txt` (written by `tools/mkgames.py`) at startup: those titles get
-the `PRESET` tag and **Triangle** applies their settings straight from the
-folder - no FTP, no copy ([docs/remote.md](docs/remote.md)).
+worked on it (ready to copy to `/data/hz120/`) and any GoldHEN patch that belongs
+with it (`/data/GoldHEN/patches/xml/`). Those titles get the `PRESET` tag in the
+app, so **Triangle** applies them straight from the repo - no FTP, no copy.
 
 ---
 
@@ -435,3 +427,4 @@ crash it; read [docs/safety.md](docs/safety.md) before enabling anything. Use at
 your own risk - no warranty of any kind.
 
 Code is under the [MIT licence](LICENSE).
+
