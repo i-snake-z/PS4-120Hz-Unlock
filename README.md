@@ -195,7 +195,7 @@ That is the plugin install too. At start the app looks for
 `/data/GoldHEN/plugins/hz120.prx` and, when it is not there, fetches
 `build/hz120.prx` from the repo, checks it against the size and sha256 in the
 manifest and writes it `0777` - the mode GoldHEN's loader needs. The message line
-then says `PLUGIN 1.0.4 INSTALLED FROM THE REPO` and the top bar reads
+then says `PLUGIN 1.0.5 INSTALLED FROM THE REPO` and the top bar reads
 `PLUGIN OK`. The console needs the internet **once**, on that first start; after
 that nothing is downloaded unless you accept an update.
 
@@ -225,10 +225,15 @@ Two gotchas on the console (the klog lines are in [docs/build.md](docs/build.md)
   hands it back *decrypted*, so `SIZE`/`RETR` report an unpacked ELF (115,056
   bytes, not 92,224); `LIST` shows the real size and the console loads the file
   fine. What actually ran is line 1 of `/data/hz120/hz120-<TITLE_ID>.log`
-  (`plugin_load 1.0.4 ...`).
+  (`plugin_load 1.0.5 ...`).
 
 The app repairs the mode on every start, so a plugin it wrote itself never hits
 either problem.
+
+The app also keeps its own log, `/data/hz120/hz120cfg.log`: the same lines it
+sends to the klog, written at every start. A run that closes with an error code
+can be reported from that file alone, with no PC listening on the klog port
+([docs/build.md](docs/build.md)).
 
 ### 3. Set the console's output to 1080p
 

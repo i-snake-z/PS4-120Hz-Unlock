@@ -162,9 +162,11 @@ committed here.
 **The package holds the app only.** `hz120.prx` is not packed: the app used to
 carry it and write `/data/GoldHEN/plugins/hz120.prx` on start-up, and that copy
 was refused by GoldHEN's loader (see "The plugin the app wrote was refused"
-below), so the plugin is copied to `/data/GoldHEN/plugins/` from the PC instead.
-`-Target cfg` therefore no longer needs the plugin to have been built; the app
-just reports `PLUGIN OK` / `PLUGIN MISSING` for the file it finds.
+below). The plugin now comes from the repo - the app downloads `build/hz120.prx`
+at start when the file is missing (`docs/remote.md`), and with no network on the
+console it is copied to `/data/GoldHEN/plugins/` from the PC. `-Target cfg`
+therefore does not need the plugin to have been built; the app reports
+`PLUGIN OK` / `PLUGIN MISSING` for the file it finds.
 
 ### Where the artifacts land
 
@@ -228,19 +230,21 @@ without it leaves the server refusing too — and toggle before each of the
 recipes below. FileZilla works for the same reason: it holds the single slot
 while its window is connected.
 
-**Put the plugin on the console first**
+**The plugin on the console**
 
-The `.pkg` is the app only. `/data/GoldHEN/plugins/hz120.prx` is copied from the
-PC — FileZilla (binary, the default) or curl:
+The `.pkg` is the app only. On a console with a network the app fetches
+`build/hz120.prx` from the repo itself at start, so nothing has to be copied; the
+hand copy below is for a console with no internet - FileZilla (binary, the
+default) or curl:
 
 ```powershell
 curl.exe --ftp-method nocwd -T plugin\build\hz120.prx `
     ftp://<console-ip>:2121/data/GoldHEN/plugins/
 ```
 
-The app then shows `PLUGIN OK` in the top bar (that check is all it does about the
-plugin now). With the klog open (section 4) a title enabled in the app logs the
-load, and the plugin its own lines:
+Either way the app then shows `PLUGIN OK` in the top bar. With the klog open
+(section 4) a title enabled in the app logs the load, and the plugin its own
+lines:
 
 ```
 <118>[GoldHEN] <Plugins Loader> Starting /data/GoldHEN/plugins/hz120.prx
@@ -275,7 +279,9 @@ so the app chmod'ed it to `0666` and logged the mode it found: `found, mode 0666
 FileZilla load fine. Something about a file created inside that window is
 refused by rtld, not its permission bits (owner/label — never pinned down).
 Rather than keep burning console time on it the feature was dropped: the package
-holds the app only, and `hz120.prx` is copied to the console by hand.
+holds the app only. `hz120.prx` gets to the console another way now - the app
+downloads the repo's copy at start when the plugin is missing (`docs/remote.md`),
+and without a network it is copied by hand.
 
 Two things learned while trying, worth keeping:
 

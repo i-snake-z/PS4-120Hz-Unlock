@@ -23,7 +23,7 @@
 
 /* The build the update screens offer: anything newer than the app's own
  * HZ120_VERSION (config.h), so the rendered prompt reads like the real one. */
-#define UPD_VER "1.0.5"
+#define UPD_VER "1.0.6"
 
 static Title g_list[N_TITLES] = {
 	{ "APOL00004", "Apollo Save Tool", 1, 40, 0x71CC4D27u, 1, 1 },

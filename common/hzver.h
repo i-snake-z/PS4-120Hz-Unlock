@@ -1,11 +1,11 @@
 /*
  * hzver.h - the release number of the two pieces of this repo, in one place.
  *
- *   app     logs it as "hz120cfg 1.0.4 starting"      (app/hz120cfg/src/config.h,
+ *   app     logs it as "hz120cfg 1.0.5 starting"      (app/hz120cfg/src/config.h,
  *                                                      APP_VERSION)
  *   plugin  writes it in its plugin_load line        (plugin/main.c)
  *   .pkg    carries the same release in PS4 form     (app/hz120cfg/Makefile,
- *                                                      VERSION := 01.04 ->
+ *                                                      VERSION := 01.05 ->
  *                                                      param.sfo APP_VER/VERSION)
  *   build/  the manifest the app's own update check reads
  *           (build/latest.txt, tools/mkbuild.py) - the same number, so the app
@@ -17,4 +17,4 @@
  */
 #pragma once
 
-#define HZ120_VERSION "1.0.4"
+#define HZ120_VERSION "1.0.5"

@@ -85,7 +85,7 @@ just produced + `common/hzver.h` (it refuses to run when `hzver.h` and the
 Makefile's `VERSION` disagree):
 
 ```
-version=1.0.4
+version=1.0.5
 prx=hz120.prx
 prx_size=92224
 prx_sha256=dcd499e7db89c7acf8e345537482436b66ef89555afc4a49e4f386b462eb1a31
@@ -104,7 +104,7 @@ At startup, after the grid is already on screen (`main.c`):
    all, so the header says `PLUGIN MISSING`): `prx_install()` fetches
    `build/<prx>` from the manifest, verifies it and writes it in place as 0777 -
    **no update involved**, the manifest's build is used whether it is newer than
-   the app or not. The message line then says `PLUGIN 1.0.4 INSTALLED FROM THE
+   the app or not. The message line then says `PLUGIN 1.0.5 INSTALLED FROM THE
    REPO` (or `PLUGIN MISSING - DOWNLOAD FAILED` / `- CANNOT WRITE THE FILE` /
    `- NO MANIFEST FROM THE REPO`), and the header chip turns `PLUGIN OK` at the
    next redraw. That is the only part of a build the app can install by itself,
@@ -119,12 +119,12 @@ At startup, after the grid is already on screen (`main.c`):
 
    ```
    UPDATE AVAILABLE
-   THIS BUILD 1.0.4   ->   1.0.5
+   THIS BUILD 1.0.5   ->   1.0.6
    PLUGIN hz120.prx  +  APP .pkg
    (X) UPDATE NOW      (O) NOT NOW
    ```
 
-   **O** dismisses it for this session - the header keeps a yellow `UPDATE 1.0.5`
+   **O** dismisses it for this session - the header keeps a yellow `UPDATE 1.0.6`
    chip, and the next start asks again. Nothing is downloaded.
 4. **X** runs `update_install()`:
    - `build/<prx>` is downloaded into `/data/hz120/hz120.new` while the progress
@@ -133,10 +133,10 @@ At startup, after the grid is already on screen (`main.c`):
      `/data/GoldHEN/plugins/hz120.prx` (inside the GoldHEN credential window,
      like every other write to `/data/GoldHEN`) and chmod'ed to 0777 as it is
      created - see "The plugin has to be executable" below. The klog says
-     `plugin updated to 1.0.5 (/data/GoldHEN/plugins/hz120.prx, mode 0777)`.
+     `plugin updated to 1.0.6 (/data/GoldHEN/plugins/hz120.prx, mode 0777)`.
    - `build/<pkg>` is downloaded into `/data/hz120/update.pkg` the same way,
      verified the same way, and copied to `/data/pkg/IV0000-….pkg` - the folder
-     Settings -> Package Installer lists (`app 1.0.5 staged at …`). The app does
+     Settings -> Package Installer lists (`app 1.0.6 staged at …`). The app does
      **not** install it: see "Why the app never installs itself" below.
    - The result panel (`logs/preview7_small.png`) then shows what was done and
      what is left to do, with the two ways out:
@@ -149,7 +149,7 @@ At startup, after the grid is already on screen (`main.c`):
      ```
 
      **X** goes back to the grid, whose message line repeats the next step
-     (`APP 1.0.5 IN /DATA/PKG - INSTALL IT FROM PACKAGE INSTALLER`); **O**
+     (`APP 1.0.6 IN /DATA/PKG - INSTALL IT FROM PACKAGE INSTALLER`); **O**
      closes the app straight from that screen, ready for the installer. A
      failure leaves its own headline instead and no note:
      `PLUGIN DOWNLOAD FAILED - NOTHING CHANGED`, `COULD NOT WRITE THE PLUGIN
@@ -316,14 +316,14 @@ net: ready (mem 3001, ssl 2, http 2)
 remote: base from /data/hz120/remote.txt: http://…   only when that file is used
 remote: base: GitHub (/data/hz120/remote.txt says …)   the file says github
 remote: index: 5 preset(s) of 450 bytes
-remote: latest is 1.0.5, this build is 1.0.4 (prx 92224 B, pkg 6619136 B)
+remote: latest is 1.0.6, this build is 1.0.5 (prx 92224 B, pkg 6619136 B)
 remote: CUSA03173: hz120=1 cap=40 (396 bytes)          Triangle
 remote: hz120.prx: 92224 bytes, sha256 verified          missing plugin, or X
 remote: IV0000-…pkg: 6619136 bytes, sha256 verified      X on the prompt
 net: TLS verify 0x… - accepted                           when a chain fails
-plugin installed from 1.0.4 (/data/GoldHEN/plugins/hz120.prx, mode 0777)   missing plugin
-plugin updated to 1.0.5 (/data/GoldHEN/plugins/hz120.prx, mode 0777)
-app 1.0.5 staged at /data/pkg/IV0000-…pkg (6619136 bytes)
+plugin installed from 1.0.5 (/data/GoldHEN/plugins/hz120.prx, mode 0777)   missing plugin
+plugin updated to 1.0.6 (/data/GoldHEN/plugins/hz120.prx, mode 0777)
+app 1.0.6 staged at /data/pkg/IV0000-…pkg (6619136 bytes)
 plugin mode 0666 -> 0777 (/data/GoldHEN/plugins/hz120.prx)   start, only when wrong
 chmod /data/GoldHEN/plugins/hz120.prx to 0777 = 0x…     the mode could not be set
 cannot write /data/pkg/IV0000-…pkg                       only when the copy fails
@@ -337,7 +337,7 @@ cannot write /data/pkg/IV0000-…pkg                       only when the copy fa
 .\build.ps1                       # plugin + app
 python tools\mkbuild.py           # copies the two artefacts into build/, writes latest.txt
 git add build && git commit ...   # the manifest and the binaries go in together
-git tag v1.0.4 && git push --tags # notes and assets as before
+git tag v1.0.5 && git push --tags # notes and assets as before
 ```
 
 An app only ever offers a build whose `version=` is **greater** than its own
