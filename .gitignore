@@ -25,3 +25,6 @@ klogrec*.log
 watch_*.log
 *.out
 *.err
+
+# --- local agent rules (Cline reads .clinerules/ from disk, not from git) ---
+.clinerules/
