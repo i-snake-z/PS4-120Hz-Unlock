@@ -17,6 +17,7 @@ for each game, and the place to add the next title.
 | [`CUSA13632/`](CUSA13632/) | Hollow Knight 01.02 | `CUSA13632` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA39420/`](CUSA39420/) | Hollow Knight: Silksong 01.11 | `CUSA39420` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA00265/`](CUSA00265/) | Minecraft 03.43 | `CUSA00265` | `hz120=1 cap=120` | - | 60-80 fps in game, 120 fps in the menus, no patch |
+| [`CUSA36843/`](CUSA36843/) | Red Dead Redemption 01.03 | `CUSA36843` | `hz120=1 cap=40` | - | needs GoldHEN's *60 FPS* + *1080p (Pro)* patches first; locked at 40 fps, 120 Hz alone (cap 60) feels smoother than a 60 Hz output |
 | [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 01.29 | `CUSA03041` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
 | [`CUSA12047/`](CUSA12047/) | Sekiro: Shadows Die Twice 01.00 | `CUSA12047` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 

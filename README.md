@@ -392,6 +392,7 @@ app, so **Triangle** applies them straight from the repo - no FTP, no copy.
 | **Hollow Knight** 01.02 | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Hollow Knight: Silksong** 01.11 | `CUSA39420` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Minecraft** 03.43 | `CUSA00265` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | 60-80 fps in game and 120 fps in the menus on a 120 Hz output |
+| **Red Dead Redemption** 01.03 | `CUSA36843` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *60 FPS* + *1080p (Pro)* patches | locked at 40 fps on a 120 Hz output; 120 Hz alone (cap 60) feels smoother than a 60 Hz output, frame drops are less obvious at 120 Hz |
 | **Red Dead Redemption 2** 01.29 | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
 | **Sekiro: Shadows Die Twice** 01.00 | `CUSA12047` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 
