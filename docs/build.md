@@ -403,6 +403,12 @@ Two rules the hard way:
 The plugin's own log for one title is `/data/hz120/hz120-<TITLE_ID>.log`;
 `python tools\deploy.py --host <console-ip> --title CUSA03041 --pull` fetches it.
 
+The app writes its own log to `/data/hz120/hz120cfg.log` - the same lines its
+`LOGI` / `LOGE` send to the klog, flushed as they are written - so a report of
+"the app closes with CE-34878-0" can be read off the console itself (any FTP
+client, port 2121) and says how far the run got. A file that is missing means
+the app died before the credential window opened the log.
+
 ---
 
 ## 5. Check the PC-side tools without a console

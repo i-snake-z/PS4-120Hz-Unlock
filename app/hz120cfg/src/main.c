@@ -20,10 +20,74 @@
 #include "store.h"
 #include "ui.h"
 
-/* libSceAvSetting is linked (-lSceAvSetting); the toolchain header declares its
- * entries as void f(), so the shapes used here are spelled out. */
-extern int32_t sceAvSettingInit(void);
-extern int32_t sceAvSettingGetHdmiRawEdid(uint8_t *edid /* 0x210 bytes */);
+/*
+ * libSceAvSetting is not linked: the two entries this app asks of it are looked
+ * up with sceKernelDlsym() and called through pointers of their own (av_resolve
+ * below), so nothing in the executable's import table depends on that library.
+ * The shapes come from common/avs.h - the same ones the plugin uses.
+ *
+ * Why: an import that resolves to nothing kills the app at its first call
+ * (measured on FW 11.00 with SceAppInstUtil, docs/remote.md), and the EDID is
+ * the one thing this app asks AvSetting for that it can live without - no EDID
+ * means TV UNKNOWN and no trust= line, and the plugin's own 15 s countdown
+ * still covers the mode. A firmware whose AvSetting does not answer for those
+ * imports (an 11.52 console reported CE-34878-0 the moment the app opened,
+ * which is what an unresolved import looks like) now loses the TV chip, not the
+ * app.
+ */
+static avs_init_fn     g_av_init;
+static avs_get_edid_fn g_av_edid;
+
+/* The handle of the loaded module that `probe` is exported by, or -1. */
+static int av_module(const char *probe)
+{
+	OrbisKernelModule handles[256];
+	size_t            count = 0, i;
+	void             *fn;
+
+	if (sceKernelGetModuleList(handles, 256, &count) != 0)
+		return -1;
+	if (count > 256)
+		count = 256;
+	for (i = 0; i < count; i++) {
+		if (sceKernelDlsym((int32_t)handles[i], probe, &fn) == 0 && fn != NULL)
+			return (int)handles[i];
+	}
+	return -1;
+}
+
+/* Look the two entries up, once. When nothing loaded exports them the module is
+ * opened by name - the call the plugin makes (plugin/main.c, mod_open), without
+ * its sandbox word: an app is not sandboxed out of /system/common/lib. */
+static void av_resolve(void)
+{
+	static const char *const k_mod[] = {
+		"libSceAvSetting.sprx", "/system/common/lib/libSceAvSetting.sprx"
+	};
+	static int done;
+	int32_t    h;
+	void      *fn;
+	size_t     i;
+
+	if (done)
+		return;
+	done = 1;
+	h = (int32_t)av_module("sceAvSettingInit");
+	for (i = 0; h < 0 && i < sizeof(k_mod) / sizeof(k_mod[0]); i++) {
+		uint32_t r = sceKernelLoadStartModule(k_mod[i], 0, NULL, 0, NULL, NULL);
+
+		if ((int32_t)r > 0)
+			h = (int32_t)r;
+	}
+	if (h >= 0) {
+		if (sceKernelDlsym(h, "sceAvSettingInit", &fn) == 0 && fn != NULL)
+			g_av_init = (avs_init_fn)fn;
+		if (sceKernelDlsym(h, "sceAvSettingGetHdmiRawEdid", &fn) == 0 && fn != NULL)
+			g_av_edid = (avs_get_edid_fn)fn;
+	}
+	LOGI("avsetting: module %d, init %d, edid %d", h, g_av_init != NULL,
+	     g_av_edid != NULL);
+}
 
 /* ----------------------------------------------------------------- video --- */
 
@@ -127,13 +191,15 @@ static int video_init(void)
 
 static int read_edid(uint8_t *edid, int gh)
 {
-	if (sceAvSettingGetHdmiRawEdid(edid) == 0)
+	if (g_av_edid == NULL)
+		return 0;
+	if (g_av_edid(edid) == 0)
 		return 1;
 	if (gh) {
 		struct jailbreak_backup jb;
 
 		if (gh_jailbreak(&jb)) {
-			int ok = sceAvSettingGetHdmiRawEdid(edid) == 0;
+			int ok = g_av_edid(edid) == 0;
 
 			gh_unjailbreak(&jb);
 			return ok;
@@ -150,7 +216,8 @@ static void env_init(Env *e)
 
 	memset(e, 0, sizeof(*e));
 	e->goldhen = gh_version();
-	r = sceAvSettingInit();
+	av_resolve();
+	r = g_av_init != NULL ? g_av_init() : (int32_t)-1;
 	LOGI("goldhen=0x%08x%s sceAvSettingInit=0x%08X", e->goldhen,
 	     e->goldhen == GH_VERSION_UNKNOWN ? " (cmd 0 silent, credential door ok)" : "", r);
 
@@ -362,26 +429,25 @@ static void preset_mark(Title *t, const Env *env)
 
 /* The plugin already on the console may be a 0666 file: every release up to
  * 1.0.3 wrote it with a plain fopen() and the loader refused it. The
- * credential window is open for store_load() anyway, so the mode is repaired on
- * every start - one chmod, nothing at all when it is 0777 already - and a game
- * started after the app works again without an update having to run first.
- * 1 = the file is there, which is what Env.prx and the PLUGIN OK chip read. */
+ * credential window is open for store_load() anyway, so the mode is set on
+ * every start - one chmod, which changes nothing when the file is 0777 already
+ * - and a game started after the app works again without an update having to
+ * run first. 1 = the file is there, which is what Env.prx and the PLUGIN OK
+ * chip read, whether the chmod worked or not.
+ *
+ * Nothing stats the file first: the mode it would print is not needed for the
+ * call, and sceKernelStat() fills an OrbisKernelStat whose layout is the
+ * firmware's rather than the toolchain header's - not something an app that
+ * has to survive a newer firmware should hand a kernel struct for. */
 static int prx_ready(void)
 {
-	OrbisKernelStat st;
-	int32_t         rc;
+	int32_t rc;
 
-	if (sceKernelStat(HZ_PRX, &st) != 0)
-		return store_prx_present();
-	if ((st.st_mode & 0777) == FILE_MODE_PRX)
-		return 1;
+	if (!store_prx_present())
+		return 0;
 	rc = sceKernelChmod(HZ_PRX, (OrbisKernelMode)FILE_MODE_PRX);
-	if (rc == 0)
-		LOGI("plugin mode 0%03o -> 0%03o (%s)", (unsigned)(st.st_mode & 0777),
-		     (unsigned)FILE_MODE_PRX, HZ_PRX);
-	else
-		LOGE("plugin mode 0%03o, chmod 0%03o = 0x%08X (%s)",
-		     (unsigned)(st.st_mode & 0777), (unsigned)FILE_MODE_PRX, rc, HZ_PRX);
+	if (rc != 0)
+		LOGE("plugin chmod 0%03o = 0x%08X (%s)", (unsigned)FILE_MODE_PRX, rc, HZ_PRX);
 	return 1;
 }
 
@@ -541,6 +607,12 @@ int main(void)
 	int64_t      flip_arg = 1;
 
 	msg[0] = 0;
+	/* the app's own log (log.c, LOG_FILE): best effort here - /data may not be
+	 * the app's to write yet - and the credential window below opens it for
+	 * certain. The lines of the boot that came before the file opened are
+	 * held in log.c and written out with it. */
+	(void)mkdir(CFG_DIR, 0777);
+	(void)log_file_open(LOG_FILE);
 	LOGI("%s %s starting", APP_NAME, APP_VERSION);
 
 	if (video_init() != 0)
@@ -553,6 +625,17 @@ int main(void)
 		int                     had = gh_jailbreak(&jb);
 
 		LOGI("credential window: %d", had);
+		/* /data/hz120 has to be there before anything downloads into it: the
+		 * plugin copy the startup path makes lands in /data/hz120/hz120.new,
+		 * and a console that never ran the plugin has no such folder yet (the
+		 * only other mkdir is store_apply()'s, and the plugin's own). Without
+		 * this the first start ended in "PLUGIN MISSING - DOWNLOAD FAILED"
+		 * until a game had been set up once - store_apply() created the
+		 * folder - and the app was opened again. 0777 inside the window: the
+		 * download itself runs after it closes, with the app's own rights. */
+		(void)mkdir(CFG_DIR, 0777);
+		(void)sceKernelChmod(CFG_DIR, (OrbisKernelMode)0777);
+		(void)log_file_open(LOG_FILE);     /* no-op when the file is open */
 		n = store_load(list, STORE_MAX_TITLES, &dropped);
 		env.prx = prx_ready();      /* 0777 the plugin an older build left 0666 */
 		if (had)

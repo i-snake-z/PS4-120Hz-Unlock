@@ -65,7 +65,10 @@ colour, the label in a lightened tint of it:
   the output is already at 120 Hz, yellow while it is not.
 - `TV 0X71CC4D27` - the EDID fingerprint (`avs_edid_crc`), the same value the
   app writes as `trust=`; the chip reads `TV UNKNOWN` (yellow) when the raw EDID
-  could not be read.
+  could not be read. The read is the one thing the app asks libSceAvSetting for,
+  and it does it through entries looked up at run time (`av_resolve()`, main.c):
+  nothing in the executable's import table depends on that library, so a firmware
+  that does not answer for those entries costs the chip, not the app.
 - `PLUGIN OK` / `PLUGIN MISSING` - whether `/data/GoldHEN/plugins/hz120.prx` is
   on disk when the app starts. The app only looks; the file is copied there from
   the PC (see "Install" in the [README](../README.md)), and `PLUGIN MISSING`
@@ -77,7 +80,10 @@ colour, the label in a lightened tint of it:
   0** - the plugin's own `sys_sdk_version()` logs `goldhen_sdk=0xffffffff` for
   every title - so the version stays unknown (`0xffffffff`) and the badge stays
   dark on a working install. The klog line reads
-  `goldhen=0xffffffff (cmd 0 silent, credential door ok)`.
+  `goldhen=0xffffffff (cmd 0 silent, credential door ok)`. Every `LOGI` / `LOGE`
+  line of the app also goes to `/data/hz120/hz120cfg.log` (`log.c`, opened inside
+  the credential window, flushed line by line), so a run that ends in CE-34878-0
+  says how far it got without a PC listening on the klog port.
 - `UPDATE 1.0.5` (yellow) - only while `build/latest.txt` names a newer build
   than this one (`remote.c`, `Env.upd`). It sits on the prompt screen too and
   stays for the rest of the session after **O** declines the offer; a restart

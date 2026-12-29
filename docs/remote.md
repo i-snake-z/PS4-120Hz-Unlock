@@ -108,7 +108,13 @@ At startup, after the grid is already on screen (`main.c`):
    REPO` (or `PLUGIN MISSING - DOWNLOAD FAILED` / `- CANNOT WRITE THE FILE` /
    `- NO MANIFEST FROM THE REPO`), and the header chip turns `PLUGIN OK` at the
    next redraw. That is the only part of a build the app can install by itself,
-   so a console that has the app but not the plugin needs no FTP client.
+   so a console that has the app but not the plugin needs no FTP client. The
+   download lands in `/data/hz120/hz120.new`, so that folder is created at
+   startup, inside the credential window `store_load()` opens anyway, before any
+   network call: on a console that has never run the plugin there is no
+   `/data/hz120` yet, and the very first start used to end in `PLUGIN MISSING -
+   DOWNLOAD FAILED` until a game had been set up once (the other `mkdir` is
+   `store_apply()`'s) and the app opened again.
 3. Newer: the prompt (`ui_draw_update()`, `logs/preview5_small.png`):
 
    ```
@@ -183,10 +189,13 @@ runs as root and only reads it). 1.0.4 does both halves:
   get 0777 is removed and reported as `COULD NOT WRITE THE PLUGIN FILE`
   instead of leaving a plugin that loads for nobody;
 - `prx_ready()` runs at every start inside the credential window that
-  `store_load()` opens anyway: if `/data/GoldHEN/plugins/hz120.prx` is not 0777
-  it chmods it and logs `plugin mode 0666 -> 0777 (…)`. So a console that
-  already has a 0666 plugin is repaired the first time the app starts, without
-  another update or an FTP client.
+  `store_load()` opens anyway: when `/data/GoldHEN/plugins/hz120.prx` is there it
+  is chmod'ed to 0777 - one call, a no-op on a file that has the bit already, a
+  failure logged as `plugin chmod 0777 = 0x…`. So a console that already has a
+  0666 plugin is repaired the first time the app starts, without another update
+  or an FTP client. Nothing stats the file first: `sceKernelStat()` fills an
+  `OrbisKernelStat` whose layout is the firmware's rather than the toolchain
+  header's, and a mode the app only wants to print is not worth that.
 
 The `.pkg` is left at 0666 on purpose (read-only use); nothing else in
 `/data/hz120` or `/data/GoldHEN/plugins.ini` needs a mode, GoldHEN opens those

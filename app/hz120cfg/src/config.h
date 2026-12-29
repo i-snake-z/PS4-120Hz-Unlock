@@ -51,6 +51,13 @@
 #define APP_DIR         "/user/app"
 #define CFG_DIR         "/data/hz120"
 
+/* The app's own log, beside the inis: every LOGI / LOGE line of the run, one
+ * per line, flushed as it is written (log.c) - so a console that has no klog
+ * server pointed at it can still say how far a run got, which is the one thing
+ * a "CE-34878-0 when it opens" report has to answer. main.c creates the folder
+ * before the file is opened and starts a fresh file on every run. */
+#define LOG_FILE        CFG_DIR "/hz120cfg.log"
+
 /* Where a downloaded build's package is put: the folder the console's own
  * Package Installer lists (the same place tools/push_pkg.py uploads to). The
  * app never installs it itself - main.c has what sceAppInstUtilAppInstallPkg()

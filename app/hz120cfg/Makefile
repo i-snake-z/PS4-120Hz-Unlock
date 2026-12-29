@@ -25,8 +25,12 @@ CONTENT_ID  := IV0000-HZCF00001_00-HZ120CFG00000000
 #   app (PRX_NOT_RESOLVED_FUNCTION) - and the app never installs its own .pkg
 #   anyway: it stages it in /data/pkg for Settings -> Package Installer
 #   (the three attempts are in docs/remote.md).
+#   SceAvSetting is not linked either: the EDID read is done through entries
+#   looked up at run time (main.c, av_resolve), because it is the one thing the
+#   app can do without - an 11.52 console reported CE-34878-0 the moment the app
+#   opened, which is what an import that resolves to nothing looks like.
 LIBS        := -lc -lkernel -lSceVideoOut -lScePad -lSceUserService \
-               -lSceSystemService -lSceAvSetting \
+               -lSceSystemService \
                -lSceNet -lSceSsl -lSceHttp -lSceSysmodule
 
 # User modules that must sit beside eboot.bin inside the package (the kernel
