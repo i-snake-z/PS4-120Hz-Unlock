@@ -387,6 +387,7 @@ app, so **Triangle** applies them straight from the repo - no FTP, no copy.
 | **Crash Team Racing Nitro-Fueled** 01.21 | `CUSA13795` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | locked at 40 fps on a 120 Hz output |
 | **DARK SOULS III: The Fire Fades Edition** 01.03 | `CUSA07439` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 | **Dead Cells** 01.51 | `CUSA10484` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **Elden Ring** 01.24 | `CUSA18723` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *60 FPS (normal PS4)* + *resolution fix 1080p (PS4 Pro)* patches | mostly locked at 40 fps on a 120 Hz output; for better graphics turn the forced 1080p off on a PS4 Pro - it then runs 30-40 fps, and is smoother than on a 60 Hz output |
 | **God of War Sons of Sparta** 01.01 | `CUSA57767` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | unlocked, runs between 90 and 120 fps on a 120 Hz output |
 | **Hades** 01.03 | `CUSA27387` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Hollow Knight** 01.02 | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|

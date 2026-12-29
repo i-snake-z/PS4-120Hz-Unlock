@@ -12,6 +12,7 @@ for each game, and the place to add the next title.
 | [`CUSA13795/`](CUSA13795/) | Crash Team Racing Nitro-Fueled 01.21 | `CUSA13795` | `hz120=1 cap=40` | - | locked at 40 fps, no patch |
 | [`CUSA07439/`](CUSA07439/) | DARK SOULS III: The Fire Fades Edition 01.03 | `CUSA07439` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 | [`CUSA10484/`](CUSA10484/) | Dead Cells 01.51 | `CUSA10484` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA18723/`](CUSA18723/) | Elden Ring 01.24 | `CUSA18723` | `hz120=1 cap=40` | - | needs GoldHEN's *60 FPS (normal PS4)* + *resolution fix 1080p (PS4 Pro)* patches first; mostly locked at 40 fps, turn the forced 1080p off for 30-40 fps and better graphics, still smoother on 120 Hz |
 | [`CUSA57767/`](CUSA57767/) | God of War Sons of Sparta 01.01 | `CUSA57767` | `hz120=1 cap=120` | - | runs between 90 and 120 fps, no patch |
 | [`CUSA27387/`](CUSA27387/) | Hades 01.03 | `CUSA27387` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA13632/`](CUSA13632/) | Hollow Knight 01.02 | `CUSA13632` | `hz120=1 cap=120` | - | 120 fps, no patch |
