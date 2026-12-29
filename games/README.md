@@ -16,6 +16,7 @@ for each game, and the place to add the next title.
 | [`CUSA27387/`](CUSA27387/) | Hades | `CUSA27387` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA13632/`](CUSA13632/) | Hollow Knight | `CUSA13632` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA39420/`](CUSA39420/) | Hollow Knight: Silksong | `CUSA39420` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA00265/`](CUSA00265/) | Minecraft | `CUSA00265` | `hz120=1 cap=120` | - | 60-80 fps in game, 120 fps in the menus, no patch |
 | [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 | `CUSA03041` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
 | [`CUSA12047/`](CUSA12047/) | Sekiro: Shadows Die Twice | `CUSA12047` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 
