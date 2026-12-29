@@ -382,18 +382,24 @@ app, so **Triangle** applies them straight from the repo - no FTP, no copy.
 
 | Game | Title ID | Hardware tested on | App setting | Needs first | Result |
 |---|---|---|---|---|---|
-| **Bloodborne** | `CUSA03173` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
-| **Cuphead** | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Crash Team Racing Nitro-Fueled** | `CUSA13795` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | locked at 40 fps on a 120 Hz output |
-| **DARK SOULS III: The Fire Fades Edition** | `CUSA07439` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
-| **Dead Cells** | `CUSA10484` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **God of War Sons of Sparta** | `CUSA57767` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | unlocked, runs between 90 and 120 fps on a 120 Hz output |
-| **Hades** | `CUSA27387` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Hollow Knight** | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Hollow Knight: Silksong** | `CUSA39420` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Minecraft** | `CUSA00265` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | 60-80 fps in game and 120 fps in the menus on a 120 Hz output |
-| **Red Dead Redemption 2** | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
-| **Sekiro: Shadows Die Twice** | `CUSA12047` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
+| **Bloodborne** 01.09 | `CUSA03173` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
+| **Cuphead** 01.04 | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **Crash Team Racing Nitro-Fueled** 01.21 | `CUSA13795` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | locked at 40 fps on a 120 Hz output |
+| **DARK SOULS III: The Fire Fades Edition** 01.03 | `CUSA07439` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
+| **Dead Cells** 01.51 | `CUSA10484` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **God of War Sons of Sparta** 01.01 | `CUSA57767` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | unlocked, runs between 90 and 120 fps on a 120 Hz output |
+| **Hades** 01.03 | `CUSA27387` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **Hollow Knight** 01.02 | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **Hollow Knight: Silksong** 01.11 | `CUSA39420` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
+| **Minecraft** 03.43 | `CUSA00265` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | 60-80 fps in game and 120 fps in the menus on a 120 Hz output |
+| **Red Dead Redemption 2** 01.29 | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
+| **Sekiro: Shadows Die Twice** 01.00 | `CUSA12047` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
+
+The number after a title is the game version (`APP_VER` of the installed title)
+the row was measured on - the same number GoldHEN's app info shows. A title
+that behaves differently after an update is worth re-checking: the cap is a
+setting of the display, not of the game, but a title's own frame pacing can
+change between versions.
 
 More games welcome - send the name, its title ID (on the card in the app) and what
 you picked. The files for each of these rows, ready to copy to the console, are

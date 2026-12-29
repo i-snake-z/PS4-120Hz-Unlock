@@ -7,18 +7,23 @@ for each game, and the place to add the next title.
 
 | Folder | Game | Title ID | `.ini` (this plugin) | `.xml` (GoldHEN patch) | Result |
 |---|---|---|---|---|---|
-| [`CUSA03173/`](CUSA03173/) | Bloodborne | `CUSA03173` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
-| [`CUSA20499/`](CUSA20499/) | Cuphead | `CUSA20499` | `hz120=1 cap=120` | - | 120 fps, no patch |
-| [`CUSA13795/`](CUSA13795/) | Crash Team Racing Nitro-Fueled | `CUSA13795` | `hz120=1 cap=40` | - | locked at 40 fps, no patch |
-| [`CUSA07439/`](CUSA07439/) | DARK SOULS III: The Fire Fades Edition | `CUSA07439` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
-| [`CUSA10484/`](CUSA10484/) | Dead Cells | `CUSA10484` | `hz120=1 cap=120` | - | 120 fps, no patch |
-| [`CUSA57767/`](CUSA57767/) | God of War Sons of Sparta | `CUSA57767` | `hz120=1 cap=120` | - | runs between 90 and 120 fps, no patch |
-| [`CUSA27387/`](CUSA27387/) | Hades | `CUSA27387` | `hz120=1 cap=120` | - | 120 fps, no patch |
-| [`CUSA13632/`](CUSA13632/) | Hollow Knight | `CUSA13632` | `hz120=1 cap=120` | - | 120 fps, no patch |
-| [`CUSA39420/`](CUSA39420/) | Hollow Knight: Silksong | `CUSA39420` | `hz120=1 cap=120` | - | 120 fps, no patch |
-| [`CUSA00265/`](CUSA00265/) | Minecraft | `CUSA00265` | `hz120=1 cap=120` | - | 60-80 fps in game, 120 fps in the menus, no patch |
-| [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 | `CUSA03041` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
-| [`CUSA12047/`](CUSA12047/) | Sekiro: Shadows Die Twice | `CUSA12047` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
+| [`CUSA03173/`](CUSA03173/) | Bloodborne 01.09 | `CUSA03173` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
+| [`CUSA20499/`](CUSA20499/) | Cuphead 01.04 | `CUSA20499` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA13795/`](CUSA13795/) | Crash Team Racing Nitro-Fueled 01.21 | `CUSA13795` | `hz120=1 cap=40` | - | locked at 40 fps, no patch |
+| [`CUSA07439/`](CUSA07439/) | DARK SOULS III: The Fire Fades Edition 01.03 | `CUSA07439` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
+| [`CUSA10484/`](CUSA10484/) | Dead Cells 01.51 | `CUSA10484` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA57767/`](CUSA57767/) | God of War Sons of Sparta 01.01 | `CUSA57767` | `hz120=1 cap=120` | - | runs between 90 and 120 fps, no patch |
+| [`CUSA27387/`](CUSA27387/) | Hades 01.03 | `CUSA27387` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA13632/`](CUSA13632/) | Hollow Knight 01.02 | `CUSA13632` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA39420/`](CUSA39420/) | Hollow Knight: Silksong 01.11 | `CUSA39420` | `hz120=1 cap=120` | - | 120 fps, no patch |
+| [`CUSA00265/`](CUSA00265/) | Minecraft 03.43 | `CUSA00265` | `hz120=1 cap=120` | - | 60-80 fps in game, 120 fps in the menus, no patch |
+| [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 01.29 | `CUSA03041` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
+| [`CUSA12047/`](CUSA12047/) | Sekiro: Shadows Die Twice 01.00 | `CUSA12047` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
+
+The number after a title is the game version (`APP_VER`) the `.ini` was measured
+on. `python tools/gamever.py` reads it off the console over FTP (it pulls
+`param.sfo` for every folder here), and the same number is in the first comment
+line of each `.ini`.
 
 ## Using one
 
@@ -48,9 +53,12 @@ plugin does not know is ignored.
 
 ## Adding a title
 
-Make `games/<TITLE_ID>/`, drop in the `<TITLE_ID>.ini` that worked, add any
-patch XML that belongs with it, and a line in the table above. Rules that held
-for every title so far: the cap is a vblank divider of the 120 Hz output, so 30,
-40, 60 and 120 are the even cadences; a title whose logic breaks above 60 gets
-`cap=60`; a title that needs to render above 30 first needs its own FPS unlock
-patch, which is a GoldHEN patch and not this plugin's business.
+Make `games/<TITLE_ID>/`, drop in the `<TITLE_ID>.ini` that worked (with the
+tested game version in its first comment line), add any patch XML that belongs
+with it, and a line in the table above with the version after the name.
+`python tools/gamever.py` prints the version (`APP_VER`) of every folder from
+the console's `param.sfo` over FTP. Rules that held for every title so far: the
+cap is a vblank divider of the 120 Hz output, so 30, 40, 60 and 120 are the even
+cadences; a title whose logic breaks above 60 gets `cap=60`; a title that needs
+to render above 30 first needs its own FPS unlock patch, which is a GoldHEN
+patch and not this plugin's business.
