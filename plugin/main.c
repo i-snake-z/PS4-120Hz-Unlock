@@ -352,6 +352,8 @@ static void           *g_fn_flipstatus; /* sceVideoOutGetFlipStatus            *
 static void           *g_fn_submitflip; /* sceVideoOutSubmitFlip               */
 static void           *g_fn_vout_config;/* sceVideoOutConfigureOutputMode_     */
 static void           *g_fn_vout_setany;/* sceVideoOutModeSetAny_              */
+static void           *g_fn_resstat;    /* sceVideoOutGetResolutionStatus      */
+static void           *g_fn_devcap;     /* sceVideoOutGetDeviceCapabilityInfo_ */
 static uint64_t        g_base;          /* the eboot's load address            */
 
 static int sym(int mod, const char *name, void **out)
@@ -386,10 +388,15 @@ static void resolve_calls(void)
 		g_fn_vout_config = fn;
 	if (sym(g_vo, "sceVideoOutModeSetAny_", &fn))
 		g_fn_vout_setany = fn;
-	hlog("sym: init=%d change3=%d edid=%d cur=%d fliprate=%d flipstatus=%d submitflip=%d voutcfg=%d setany=%d",
+	if (sym(g_vo, "sceVideoOutGetResolutionStatus", &fn))
+		g_fn_resstat = fn;
+	if (sym(g_vo, "sceVideoOutGetDeviceCapabilityInfo_", &fn))
+		g_fn_devcap = fn;
+	hlog("sym: init=%d change3=%d edid=%d cur=%d fliprate=%d flipstatus=%d submitflip=%d voutcfg=%d setany=%d resstat=%d devcap=%d",
 	     g_fn_init != NULL, g_fn_change != NULL, g_fn_edid != NULL, g_fn_cur != NULL,
 	     g_fn_fliprate != NULL, g_fn_flipstatus != NULL, g_fn_submitflip != NULL,
-	     g_fn_vout_config != NULL, g_fn_vout_setany != NULL);
+	     g_fn_vout_config != NULL, g_fn_vout_setany != NULL, g_fn_resstat != NULL,
+	     g_fn_devcap != NULL);
 }
 
 /* 0 and *m filled = the mode that is on screen, -1 = no answer. */
@@ -417,6 +424,34 @@ static uint32_t read_edid_crc(void)
 	return avs_edid_crc(edid, sizeof(edid));
 }
 
+/*
+ * The raw EDID (the 0x210 bytes the console hands out) is written next to the
+ * log: which timings, which deep-colour depths and whether an HDR block is in
+ * it is what decides if HDR can exist at 1080p120 at all - the mode is asked
+ * for with the "not in the display's list" flag, so the display's own list is
+ * the thing to read.
+ */
+static void dump_edid_file(const uint8_t *edid, size_t len)
+{
+	char path[64];
+	int  fd;
+	size_t w;
+
+	snprintf(path, sizeof(path), HZ_LOG_DIR "/edid-%s.bin", g_title);
+	fd = sceKernelOpen(path, 0x601 /*O_WRONLY|O_CREAT|O_TRUNC*/, 0666);
+	if (fd < 0) {
+		hlog("edid: %s cannot be created - not written", path);
+		return;
+	}
+	w = sceKernelWrite(fd, edid, len);
+	sceKernelClose(fd);
+	if (w != len) {
+		hlog("edid: %s short write (%zu of %zu)", path, w, len);
+		return;
+	}
+	hlog("edid: %s written (%zu bytes)", path, len);
+}
+
 static void log_state(void)
 {
 	AvsMode  cur;
@@ -439,9 +474,11 @@ static void log_state(void)
 	if (g_fn_edid != NULL) {
 		memset(edid, 0, sizeof(edid));
 		r = call_get_edid(g_fn_edid, edid);
-		if (r == 0)
+		if (r == 0) {
 			hlog("edid crc32=0x%08x mfg=%02x%02x", (unsigned)avs_edid_crc(edid, sizeof(edid)), edid[8],
 			     edid[9]);
+			dump_edid_file(edid, sizeof(edid));
+		}
 		else
 			hlog("edid rc=0x%08x", (unsigned)r);
 	}
@@ -1201,6 +1238,20 @@ static ModeCall g_mode_call[] = {
 	{ "sceVideoOutGetHdmiMonitorInfo_",                          1, NULL, 0, 0 },
 	{ "sceVideoOutGetCoredumpOutputMode",                        1, NULL, 0, 0 },
 	{ "sceVideoOutSetWindowModeMargins",                         1, NULL, 0, 0 },
+	/* libSceVideoOut names that are about HDR or about what the display can
+	 * do: which of them a title imports is what says whether its HDR switch is
+	 * a mode call, a tone map call or nothing at all (CUSA03041 imports none
+	 * of the AvSetting ones and only the two mode calls above of the rest) */
+	{ "sceVideoOutGetDeviceCapabilityInfo_",                     1, NULL, 0, 0 },
+	{ "sceVideoOutSetToneMap_",                                  1, NULL, 0, 0 },
+	{ "sceVideoOutSetGamutMetadata_",                            1, NULL, 0, 0 },
+	{ "sceVideoOutGetHdmiMonitorInfoNoMask_",                    1, NULL, 0, 0 },
+	{ "sceVideoOutHdmiMonitorInfoIsSupportedVideoOutMode_",      1, NULL, 0, 0 },
+	{ "sceVideoOutGetDeviceInfoEx_",                             1, NULL, 0, 0 },
+	{ "sceVideoOutSysGetMonitorInfo_",                           1, NULL, 0, 0 },
+	{ "sceVideoOutSysGetDeviceCapabilityInfoByBusSpecifier_",    1, NULL, 0, 0 },
+	{ "sceVideoOutSysIsSupportedByMonitorInfo_",                 1, NULL, 0, 0 },
+	{ "sceVideoOutSysSetBlackLevel",                             1, NULL, 0, 0 },
 };
 #define MODE_CALL_N ((int)(sizeof(g_mode_call) / sizeof(g_mode_call[0])))
 
@@ -1328,25 +1379,18 @@ static int32_t watch_submitflip(int32_t handle, int32_t buffer, int32_t flip_mod
  * the display drops to 60 Hz within the first ten seconds of the title's video
  * init, right before the burst of SetFlipRate calls.
  *
- * Both take arguments whose layout has not been verified here, so the wrapper
- * logs what it is handed and passes the call straight through - except while
- * 120 Hz is held, when ConfigureOutputMode_ is not applied at all: the display
- * is re-read, put back on 120 Hz if it left it, and the title gets 0 back as if
- * its own mode had been taken. 120 Hz then stays on for the whole session and
- * the title reads its resolution back from the display, which is 120 Hz.
+ * Both are passed straight through and re-read afterwards: what the title asked
+ * for is logged as fields (decode_mode) and the display is put back on 120 Hz
+ * if the call left it. ConfigureOutputMode_ used to be swallowed while 120 Hz
+ * was held - answered 0 without calling the console - and that is what made
+ * CUSA03041's HDR switch do nothing: its ConfigureOutputMode_ call carries
+ * colorimetry=12 (BT.2020 PQ), the HDR colour space, and the call is the only
+ * place the title asks for it (the mode struct on its stack is
+ * ff0cffff00000020: size 0x20, encoding/range "any", colorimetry 12, depth
+ * "any", refresh and resolution "any").
  */
 typedef int64_t (*vo_generic_fn)(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                                  uint64_t a6);
-
-/* four qwords at a pointer that lands inside the eboot image, nothing otherwise */
-static void dump_eboot_qwords(const char *what, uint64_t p)
-{
-	if (p < 0x400000ULL || p >= 0x2000000ULL)
-		return;
-	hlog("%s at 0x%llx: %llx %llx %llx %llx", what, (unsigned long long)p,
-	     (unsigned long long)((const uint64_t *)p)[0], (unsigned long long)((const uint64_t *)p)[1],
-	     (unsigned long long)((const uint64_t *)p)[2], (unsigned long long)((const uint64_t *)p)[3]);
-}
 
 /*
  * The mode arguments of the two VideoOut calls below are structures on the
@@ -1364,6 +1408,31 @@ static void dump_stack_qwords(const char *what, uint64_t p)
 	     (unsigned long long)((const uint64_t *)p)[2], (unsigned long long)((const uint64_t *)p)[3],
 	     (unsigned long long)((const uint64_t *)p)[4], (unsigned long long)((const uint64_t *)p)[5],
 	     (unsigned long long)((const uint64_t *)p)[6], (unsigned long long)((const uint64_t *)p)[7]);
+}
+
+/*
+ * The same 32 bytes read as fields. The qword dumps above show that the mode a
+ * title hands to ConfigureOutputMode_ / ModeSetAny_ is the AvsMode layout, and
+ * the byte that says HDR is the colour space: CUSA03041's ConfigureOutputMode_
+ * call carries colorimetry=12 (BT.2020 PQ) while its ModeSetAny_ call carries
+ * 0xff ("any"). Only the title's stack and the eboot image are read here; a
+ * pointer from anywhere else is left alone.
+ */
+static void decode_mode(const char *what, uint64_t p)
+{
+	const AvsMode *m;
+	int            ok = (p >= 0x400000ULL && p < 0x2000000ULL) ||
+	                    (p >= 0x7e0000000ULL && p + 32ULL <= 0x800000000ULL);
+
+	if (!ok || (p & 3u) != 0)
+		return;
+	m = (const AvsMode *)p;
+	hlog("%s at 0x%llx: size=0x%x enc=%u range=%u colorimetry=%u (%s) depth=%u refresh=0x%llx resolution=0x%llx",
+	     what, (unsigned long long)p, (unsigned)m->size, (unsigned)m->encoding,
+	     (unsigned)m->range, (unsigned)m->colorimetry,
+	     m->colorimetry == AVS_COLOR_BT2020PQ ? "HDR BT.2020 PQ" : "no HDR ask",
+	     (unsigned)m->depth, (unsigned long long)m->refresh_rate,
+	     (unsigned long long)m->resolution);
 }
 
 /* Put the display back on 120 Hz if the title has just moved it, and say so. */
@@ -1403,19 +1472,18 @@ static int64_t guard_vout_config(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
                                  uint64_t a6)
 {
 	vo_generic_fn orig = (vo_generic_fn)g_fn_vout_config;
+	int64_t       r;
 
 	hlog("game: sceVideoOutConfigureOutputMode_(0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx) switched=%d",
 	     (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
 	     (unsigned long long)a4, (unsigned long long)a5, (unsigned long long)a6, g_switched);
-	dump_eboot_qwords("game: cfg arg1", a1);
-	dump_stack_qwords("game: cfg arg1 stack", a1);
+	decode_mode("game: ConfigureOutputMode_ mode", a3);
 	dump_stack_qwords("game: cfg arg3 stack", a3);
-	if (g_switched) {
-		reassert_120("game ConfigureOutputMode_");
-		hlog("game: ConfigureOutputMode_ answered 0, the title's own mode was not applied");
-		return 0;
-	}
-	return orig(a1, a2, a3, a4, a5, a6);
+	r = orig(a1, a2, a3, a4, a5, a6);
+	hlog("game: ConfigureOutputMode_ rc=0x%x - the title's own call was applied", (unsigned)r);
+	if (g_switched)
+		reassert_120("after the title's ConfigureOutputMode_");
+	return r;
 }
 
 static int64_t guard_vout_setany(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
@@ -1427,9 +1495,59 @@ static int64_t guard_vout_setany(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 	hlog("game: sceVideoOutModeSetAny_(0x%llx, 0x%llx, 0x%llx, 0x%llx) rc=0x%llx switched=%d",
 	     (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
 	     (unsigned long long)a4, (unsigned long long)r, g_switched);
-	dump_stack_qwords("game: setany arg1 stack", a1);
+	decode_mode("game: ModeSetAny_ mode", a1);
 	if (g_switched)
 		reassert_120("after the title's ModeSetAny_");
+	return r;
+}
+
+/*
+ * The two questions a title can ask before it offers an HDR switch: what the
+ * device is capable of and what the port is running now. Both are passed
+ * straight through and only logged - the answer is the console's, and the
+ * capability word is written into a buffer that is usually a stack local, so
+ * the dump is taken after the call. GetResolutionStatus is called often, so a
+ * line is written only when what it returned has changed.
+ */
+static int64_t guard_resstat(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                             uint64_t a6)
+{
+	static uint32_t lw, lh, lflags;
+	static uint64_t lhz;
+	static int      have;
+	vo_generic_fn   orig = (vo_generic_fn)g_fn_resstat;
+	int64_t         r = orig(a1, a2, a3, a4, a5, a6);
+
+	if (a2 >= 0x7e0000000ULL && a2 + 48ULL <= 0x800000000ULL && (a2 & 3u) == 0) {
+		const uint32_t *s = (const uint32_t *)a2;
+		uint64_t        hz = (uint64_t)s[4] | ((uint64_t)s[5] << 32);
+		uint32_t        fl = s[7] & 0xffffu;
+
+		if (!have || s[0] != lw || s[1] != lh || hz != lhz || fl != lflags) {
+			have = 1;
+			lw = s[0];
+			lh = s[1];
+			lhz = hz;
+			lflags = fl;
+			hlog("game: GetResolutionStatus(0x%x) rc=0x%x -> %ux%u refresh=%llu flags=0x%x",
+			     (unsigned)a1, (unsigned)r, (unsigned)s[0], (unsigned)s[1],
+			     (unsigned long long)hz, (unsigned)fl);
+		}
+	}
+	return r;
+}
+
+static int64_t guard_devcap(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
+                            uint64_t a6)
+{
+	vo_generic_fn orig = (vo_generic_fn)g_fn_devcap;
+	int64_t       r = orig(a1, a2, a3, a4, a5, a6);
+
+	hlog("game: sceVideoOutGetDeviceCapabilityInfo_(0x%llx, 0x%llx, 0x%llx, 0x%llx) rc=0x%x",
+	     (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
+	     (unsigned long long)a4, (unsigned)r);
+	dump_stack_qwords("game: devcap arg2 stack", a2);
+	dump_stack_qwords("game: devcap arg3 stack", a3);
 	return r;
 }
 
@@ -1645,7 +1763,7 @@ plugin_load(int32_t argc, const char *argv[])
 
 	/* HZ120_VERSION (common/hzcfg.h) is the release number the app logs too;
 	 * the old internal "vN" build counter it replaces is in git history */
-	hlog("plugin_load " HZ120_VERSION " (hz120 + 15s keep + fliprate cap + VideoOut mode guard + flip watch + HDR depth) title=%s name=%s appver=%s goldhen_sdk=0x%08x",
+	hlog("plugin_load " HZ120_VERSION " (hz120 + 15s keep + fliprate cap + VideoOut mode guard + flip watch + HDR depth + HDR colour) title=%s name=%s appver=%s goldhen_sdk=0x%08x",
 	     g_title, name, ver, (unsigned)sdk);
 
 	read_title_cfg(&cfg);
@@ -1675,6 +1793,10 @@ plugin_load(int32_t argc, const char *argv[])
 			(void)import_point((uint64_t)g_fn_vout_config, (uint64_t)guard_vout_config, "voutcfg");
 		if (g_fn_vout_setany != NULL && mode_slots("sceVideoOutModeSetAny_") > 0)
 			(void)import_point((uint64_t)g_fn_vout_setany, (uint64_t)guard_vout_setany, "voutsetany");
+		if (g_fn_resstat != NULL && mode_slots("sceVideoOutGetResolutionStatus") > 0)
+			(void)import_point((uint64_t)g_fn_resstat, (uint64_t)guard_resstat, "resstat");
+		if (g_fn_devcap != NULL && mode_slots("sceVideoOutGetDeviceCapabilityInfo_") > 0)
+			(void)import_point((uint64_t)g_fn_devcap, (uint64_t)guard_devcap, "devcap");
 	}
 
 	/* the cap is computed from the mode the console ends up in, not the one we

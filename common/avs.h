@@ -59,11 +59,22 @@ typedef struct {
 #define AVS_HZ_60_CODE    3u
 #define AVS_RES_1080P     11u
 
-/* depth is the HDR switch of the descriptor: 24 = 8 bpc SDR, 36 = 12 bpc
- * "deep colour", which is what the console reports while it outputs HDR
- * (measured on CUSA03041 at 1080p60: depth=36). */
+/* depth is what the console reports while it outputs HDR: 24 = 8 bpc SDR,
+ * 36 = 12 bpc "deep colour" (measured on CUSA03041 at 1080p60: depth=36).
+ * Keeping it at 1080p120 is not enough on its own - see AVS_COLOR_* below. */
 #define AVS_DEPTH_SDR     24u
 #define AVS_DEPTH_HDR     36u
+
+/*
+ * The colour space byte is where a title's own mode says HDR: CUSA03041 asks
+ * for HDR with colorimetry = 12 (BT.2020 + PQ) in sceVideoOutConfigureOutputMode_
+ * and passes 0xff ("any") when it does not ask for it (both measured on the
+ * console, the mode struct on the title's stack at 0x7eeb1fd80). The descriptor
+ * the getter returns reads colorimetry = 2 in either state, so the two are not
+ * the same field: only a request carries the HDR colour space.
+ */
+#define AVS_COLOR_ANY     0xffu
+#define AVS_COLOR_BT2020PQ 12u
 
 /* Call shapes. NULL-able arguments are passed NULL, exactly as the accepted
  * call does: ChangeOutputMode3(device, NULL, NULL, &mode, NULL, NULL, flags).   */
