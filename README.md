@@ -394,6 +394,11 @@ trust=0x71cc4d27  EDID fingerprint of the TV it was enabled on (app-written)
 
 `#` or `;` starts a comment, unknown keys are ignored.
 
+The app's own language is the console's system language (English where there is
+no translation: the app ships en, pt-PT, pt-BR, es, fr, de, it and nl). To force
+another one, put `lang=de` on a line in `/data/hz120/hz120cfg.lang` - it wins
+over the system setting ([docs/ui.md](docs/ui.md), "The language").
+
 ---
 
 ## Build
@@ -421,8 +426,9 @@ python tools\mkgames.py    # games/index.txt from the games/ folders, for the PR
 | `tools/deploy.py` | copies `hz120.prx` to the console over FTP, edits `plugins.ini`, writes `<TITLE_ID>.ini` - sets up one game without the app |
 | `tools/klogrec.py` | records the console's klog (TCP 3232) |
 | `tools/pkgcheck.py` | checks a `.pkg`, hashes the eboot, verifies the console's copy over FTP |
-| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..7.png` |
+| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..7.png`; `--lang de` for another language |
 | `tools/mkfont.py` | regenerates the app's bitmap font |
+| `tools/mklang.py` | compiles `app/hz120cfg/lang/*.txt` into the app's string table, checking `%` specifiers, glyphs and fit |
 | `tools/mkgames.py` | writes `games/index.txt` from the `games/` folders (the app's `PRESET` tags) |
 | `tools/mkbuild.py` | writes `build/` + `latest.txt` from the artefacts `build.ps1` made (the app's update check) |
 | `tools/dt_sites.py` | scans an eboot dump (written by the plugin's `/data/hz120/dump` marker) for the `1/60` and `60.0` immediates -> a site list |

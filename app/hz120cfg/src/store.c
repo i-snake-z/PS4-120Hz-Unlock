@@ -180,18 +180,22 @@ static void title_meta(const char *tid, char *name, size_t namen, char *cid, siz
 /* ------------------------------------------------------ the title text --- */
 
 /*
- * A TITLE in a param.sfo is UTF-8 and the bitmap font is ASCII only: font.c
- * holds 0x20..0x7e and gfx.c draws '?' for every other byte, so "Pokémon" and
- * "Ōkami" came out as "Pok??mon" / "??kami" - one '?' per byte of the
- * character. The name is therefore reduced to plain ASCII here, once, as it is
- * read: accented letters lose the accent (é -> e, Ō -> O), the punctuation
- * that has an ASCII twin is mapped, and everything else is dropped (™ ® © °
- * and other symbols, "?" included - it cannot be told apart from the '?' the
- * font used to draw for a missing glyph). Spaces left by a dropped character
+ * A TITLE in a param.sfo is UTF-8; the bitmap font holds ASCII 0x20..0x7e and
+ * Latin-1 0xa0..0xff (font.c), and gfx.c decodes UTF-8 and draws '?' for a
+ * character with no glyph. So the name is reduced here, once, as it is read, to
+ * what the screen can draw: a Latin-1 letter keeps its accent ("Pokémon" stays
+ * "Pokémon", "Ação" keeps its cedilla - it goes out as the same two UTF-8 bytes
+ * it came in as), the letters just outside Latin-1 (Ōkami's Ō, U+0100..U+017F)
+ * lose it, the punctuation that has an ASCII twin is mapped, and everything
+ * else is dropped (™ ® © ° and other symbols, "?" included - it cannot be told
+ * apart from the '?' of a missing glyph). A byte that is not UTF-8 at all is
+ * read as Latin-1 and folded to ASCII. Spaces left by a dropped character
  * collapse into one.
  */
 
-/* U+00C0..U+00FF -> ASCII, one char per codepoint, 0 = nothing to show */
+/* U+00C0..U+00FF -> ASCII, one char per codepoint, 0 = nothing to show. Only
+ * for a byte that came in as Latin-1 rather than UTF-8: a UTF-8 Latin-1 letter
+ * is kept as it is (title_clean below). */
 static const char k_lat1[] = "AAAAAAACEEEEIIIIDNOOOOO" "\0" "OUUUUYTs"
                              "aaaaaaaceeeeiiiidnooooo" "\0" "ouuuuyty";
 
@@ -268,6 +272,15 @@ static void title_clean(char *s)
 			/* not UTF-8 after all: read the byte as Latin-1 and go on */
 		}
 		i += n;
+
+		if (n == 2 && cp >= 0xC0 && cp <= 0xFF && cp != 0xD7 && cp != 0xF7) {
+			/* a Latin-1 letter the font draws: keep the accent, in the two
+			 * bytes it came in as (never longer, so in place is safe) */
+			s[o++] = (char)(0xC0 | ((cp >> 6) & 0x1F));
+			s[o++] = (char)(0x80 | (cp & 0x3F));
+			gap = 0;
+			continue;
+		}
 
 		a = (cp < 0x20 || cp == 0x7F) ? 0 : xlat(cp);
 		if (a == '?')

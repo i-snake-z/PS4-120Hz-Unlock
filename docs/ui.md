@@ -28,13 +28,15 @@ with `tools/deploy.py` can never vanish from the grid. Retail media apps keep a
 `CUSA` id and therefore remain. `STORE_HIDE_HOMEBREW 0` in
 `app/hz120cfg/src/config.h` restores the full list - no other code changes.
 
-The card title is the `TITLE` string of that `param.sfo`, reduced to the plain
-ASCII the bitmap font can draw (`font.c` holds 0x20..0x7e and draws one `?` per
-byte of anything else, which is why `PokÃ©mon` used to read `Pok??mon`):
-accents lose their mark (`PokÃ©mon` -> `Pokemon`, `ÅŒkami` -> `Okami`), curly
-quotes and dashes become their ASCII twin, and whatever has no ASCII form
-(`â„¢ Â® Â©`, CJK) is dropped - a literal `?` too. A title left with nothing shows
-its title id instead (`store.c`, `title_clean`).
+The card title is the `TITLE` string of that `param.sfo`, reduced once, as it is
+read, to what the bitmap font can draw: ASCII 0x20..0x7e and Latin-1 0xa0..0xff
+(`font.c`; `gfx.c` decodes UTF-8 and draws one `?` for a character with no
+glyph). A Latin-1 letter keeps its accent and its cedilla - `Pokémon` stays
+`Pokémon`, `Ação` keeps its `ç` - the letters just outside Latin-1 lose the
+mark (`Ōkami` -> `Okami`), curly quotes and dashes become their ASCII twin, and
+whatever the font has nothing for (`™ ® ©`, CJK) is dropped, a literal `?`
+too. A title left with nothing shows its title id instead (`store.c`,
+`title_clean`).
 
 The grid is **A to Z by that name** (`order.c`, `order_cmp`), the way a player
 looks a game up - not the console's own order, which is the title id (`CUSA00001`
@@ -226,6 +228,63 @@ glass, halo and 3 px frame, one size up (1040x400). Three states:
 `logs/preview5..7_small.png` are those three - `tools/uipreview.py` renders
 them, so the panel can be judged without a console. The header keeps the yellow
 `UPDATE 1.0.6` chip on all three.
+
+---
+
+## The language
+
+The screens speak the console's own language where there is a table for it:
+**en, pt-PT, pt-BR, es, fr, de, it and nl**. Nothing is chosen in the app.
+`langdetect.c` asks `sceSystemServiceParamGetInt(ORBIS_SYSTEM_SERVICE_PARAM_ID_LANG)`
+once at start - through `sceKernelDlsym`, the same care `av_resolve()` takes in
+`main.c`: an import that does not bind is fatal at start, a missing translation
+is not - and picks the table: 2/22 French, 3/20 Spanish, 4 German, 5 Italian,
+6 Dutch, 7 Portuguese (Portugal), 17 Portuguese (Brazil). English (1, 18) and
+every language without a table (Japanese, Russian, the Nordic ones, ...) stay
+English. The choice is in the app's log:
+
+```
+[hz120cfg][I] lang: console param 7 (pt-PT), override none -> pt-PT
+```
+
+A console whose system language is one thing and which is wanted in another is
+pointed at a table by one line in `/data/hz120/hz120cfg.lang`:
+
+```
+lang=de
+```
+
+which wins over the system setting (`#` lines and blanks are skipped, the first
+`lang=` wins, a tag the build has no table for is logged and ignored).
+
+Every word the screen draws is a key of `app/hz120cfg/lang/en.txt` - the master,
+62 keys, `key = text` per line - and the files beside it are the translations.
+`tools/mklang.py` compiles them into `src/lang_ids.h` (`STR_...`) and
+`src/lang_tab.c` (one table per language, the tag is the file name); the screens
+call `tr(STR_...)`, and a key a translation leaves out falls back to English, so
+a half-finished language never shows a blank line. Names rather than sentences
+stay as they are everywhere: `PS4`, `120 HZ`, `GoldHEN`, `hz120.prx`, `/DATA/PKG`,
+a title id, a version. The klog lines are English whatever the screen says.
+
+`tools/mklang.py` refuses a table that would be wrong on the console: a key
+`en.txt` does not have, a format specifier that moved or changed kind, a
+character the font cannot draw (`font.c`'s blocks are read out of that file
+itself), a string wider than the place the layout gives it - measured with the
+glyph advances in `font.c` against the footer cell (348 px), the card line
+(256), the message line (900) and the update panel (940) - or one longer than
+the buffer `main.c` formats it into. That is why German says `120HZ AN` where
+English says `120 HZ ON`, and Dutch `120 AAN`: the shorter form is what fits
+beside the trust word on the card. The same check runs over English, so a change
+to `config.h`'s layout that a string no longer fits is caught at generation time.
+
+The font is ASCII plus Latin-1 (`tools/mkfont.py`: 0x20..0x7e then 0xa0..0xff,
+191 glyphs per size, 5 sizes) - what the eight tables and the Western European
+game titles need; a curly quote or a CJK character has no glyph and draws `?`.
+Preview in any language on the PC:
+
+```
+python tools/uipreview.py --lang de   ->  logs/preview1_de.png .. preview7_de.png
+```
 
 ---
 
