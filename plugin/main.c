@@ -879,6 +879,19 @@ static void revert_on_unload(void)
 typedef int32_t (*vo_setfliprate_fn)(int32_t handle, int32_t rate);
 typedef int32_t (*vo_getflipstatus_fn)(int32_t handle, void *status);
 
+/* sceVideoOutGetFlipStatus' own struct: num is the presented-flip counter. */
+typedef struct {
+	uint64_t num;
+	uint64_t ptime;
+	uint64_t stime;
+	int64_t  flipArg;
+	uint64_t reserved[2];
+	int32_t  numGpuFlipPending;
+	int32_t  numFlipPending;
+	int32_t  currentBuffer;
+	uint32_t reserved1;
+} VoFlipStatus;
+
 static int g_cap_want;      /* what the ini asked for, 0 = off               */
 static int g_cap_div = -1;  /* forced rate, -1 = pass the game's own value   */
 static int g_cap_gives;     /* fps that divider really gives on this display */
@@ -1367,6 +1380,58 @@ static void watch_poll(int force)
 	     (unsigned)m.encoding, (unsigned)m.range, (unsigned)m.colorimetry, (unsigned)m.depth);
 }
 
+/*
+ * cap=120 on a 120 Hz output is one flip per vblank: there is no divider to
+ * set (rate 0 is the console's own default), and nothing in the VideoOut API
+ * holds back a title that sends frames faster than the display presents them.
+ * Measured on CUSA57547: the fps counter reads 150 and the game stalls to 30.
+ *
+ * So for that case only - the title has no SetFlipRate import and the divider
+ * is 0 - the title's own flip status is the judge: the next flip is passed on
+ * only while at most one earlier one is still pending. A title that waits for
+ * its flips (what a vsynced title does) has nothing pending and is never
+ * delayed; 20 ms is the ceiling, after that the flip goes through regardless,
+ * and nothing here runs for caps other than 120 or for the hooked divider.
+ */
+static volatile uint64_t g_pace_sent;
+static uint64_t          g_pace_base_num;
+static uint64_t          g_pace_base_sent;
+static int               g_pace_set;
+static int               g_pace_lines;
+
+static void pace_one_flip_in_flight(int32_t handle)
+{
+	VoFlipStatus st;
+	uint64_t     t0 = sceKernelGetProcessTime(), now = t0;
+	uint64_t     sent, done;
+	int          held = 0;
+
+	for (;;) {
+		memset(&st, 0, sizeof(st));
+		if (((vo_getflipstatus_fn)g_fn_flipstatus)(handle, &st) != 0)
+			return;
+		if (!g_pace_set) {
+			g_pace_set = 1;
+			g_pace_base_num = st.num;
+			g_pace_base_sent = __atomic_load_n(&g_pace_sent, __ATOMIC_RELAXED);
+		}
+		sent = __atomic_load_n(&g_pace_sent, __ATOMIC_RELAXED) - g_pace_base_sent;
+		done = st.num - g_pace_base_num;      /* a reset wraps huge: no wait */
+		if (sent <= done + 1)
+			break;
+		if (now - t0 > 20000ULL)
+			break;
+		sceKernelUsleep(100);
+		held++;
+		now = sceKernelGetProcessTime();
+	}
+	if (held > 0 && g_pace_lines < 24) {
+		g_pace_lines++;
+		hlog("cap: pace: held the flip %llu us (%d flips in flight, budget 20000)",
+		     (unsigned long long)(now - t0), held);
+	}
+}
+
 static int32_t watch_submitflip(int32_t handle, int32_t buffer, int32_t flip_mode, int64_t flip_arg)
 {
 	int n = __atomic_fetch_add(&g_flip_calls, 1, __ATOMIC_RELAXED) + 1;
@@ -1384,6 +1449,9 @@ static int32_t watch_submitflip(int32_t handle, int32_t buffer, int32_t flip_mod
 			     handle, g_cap_div, (unsigned)rc, g_cap_gives, g_cap_want);
 		}
 	}
+	if (g_cap_direct && g_cap_div == 0 && g_fn_flipstatus != NULL)
+		pace_one_flip_in_flight(handle);
+	__atomic_fetch_add(&g_pace_sent, 1, __ATOMIC_RELAXED);
 	if ((n & 0x3f) == 1)
 		watch_poll(n == 1);
 	return ((vo_submitflip_fn)g_fn_submitflip)(handle, buffer, flip_mode, flip_arg);
@@ -1761,18 +1829,6 @@ static int32_t guard_change3(uint64_t dev, const void *p1, const uint32_t *p2, c
  * it never does there is simply no "flips:" line and GoldHEN's own on-screen
  * counter is the reading. Nothing here changes anything the game asked for.
  */
-typedef struct {
-	uint64_t num;
-	uint64_t ptime;
-	uint64_t stime;
-	int64_t  flipArg;
-	uint64_t reserved[2];
-	int32_t  numGpuFlipPending;
-	int32_t  numFlipPending;
-	int32_t  currentBuffer;
-	uint32_t reserved1;
-} VoFlipStatus;
-
 static int32_t cap_getflipstatus(int32_t handle, void *status)
 {
 	static uint64_t t0;
