@@ -18,6 +18,8 @@ Slim); it is simply not tested on one here.
 shell at 2160p60; the plugin asks for 1920x1080 @ 120 Hz instead when a game you
 enabled starts, and the shell's own 2160p60 is back the moment the game closes
 (tested on a PS4 Pro at 2160p60 - [step 3](#3-resolution-the-plugin-switches-to-1080p-itself)).
+**HDR is kept at 1080p120** as well: a game that asks for HDR gets it without a
+2160p detour (1.0.7 - same step).
 
 - **`plugin/hz120.prx`** - the plugin. GoldHEN loads it into the games named in
   `/data/GoldHEN/plugins.ini`, and into nothing else. It is the only thing that
@@ -201,7 +203,7 @@ That is the plugin install too. At start the app looks for
 `/data/GoldHEN/plugins/hz120.prx` and, when it is not there, fetches
 `build/hz120.prx` from the repo, checks it against the size and sha256 in the
 manifest and writes it `0777` - the mode GoldHEN's loader needs. The message line
-then says `PLUGIN 1.0.6 INSTALLED FROM THE REPO` and the top bar reads
+then says `PLUGIN 1.0.7 INSTALLED FROM THE REPO` and the top bar reads
 `PLUGIN OK`. The console needs the internet **once**, on that first start; after
 that nothing is downloaded unless you accept an update.
 
@@ -228,10 +230,10 @@ Two gotchas on the console (the klog lines are in [docs/build.md](docs/build.md)
   `0777`; a FileZilla or PS4 Xplorer copy needs `chmod 777` (FileZilla: right
   click -> File attributes -> `777`).
 - **the reported size can be wrong** - the prx is a fake-SELF and GoldHEN's FTP
-  hands it back *decrypted*, so `SIZE`/`RETR` report an unpacked ELF (115,056
-  bytes, not 92,224); `LIST` shows the real size and the console loads the file
+  hands it back *decrypted*, so `SIZE`/`RETR` report an unpacked ELF (116,272
+  bytes, not 92,848); `LIST` shows the real size and the console loads the file
   fine. What actually ran is line 1 of `/data/hz120/hz120-<TITLE_ID>.log`
-  (`plugin_load 1.0.6 ...`).
+  (`plugin_load 1.0.7 ...`).
 
 The app repairs the mode on every start, so a plugin it wrote itself never hits
 either problem.
@@ -261,9 +263,10 @@ plugin_load done: 120 Hz is on, cap=40 -> 40 fps
 ```
 
 (resolution 11 is 1920x1080, 12 is 3840x2160; refresh 13 is 120 Hz, 3 is 60 Hz.)
-Encoding, range and colorimetry stay the ones the console was using, so the
+Encoding, range and colorimetry are the ones the console was using, so the
 1080p120 mode is the same one a console set to 1080p60 gets - the screenshots in
-this README, the `trust=` line, the cap, all of it unchanged.
+this README, the `trust=` line, the cap, all of it unchanged. A title that asks
+for HDR gets that colour space added on top - next paragraph.
 
 Builds up to **1.0.5** kept the shell's resolution and asked for **2160p120**, a
 mode the PS4 does not have - the console refused it and the game stayed at 4K60:
@@ -277,10 +280,31 @@ That is what the earlier versions of this README told you to work around by
 setting the console to 1080p by hand. **1.0.6** asks for 1080p itself; the
 console's own resolution setting is no longer part of the setup.
 
-HDR on a PS4 Pro only exists at 2160p, so a game runs **SDR** while it is at
-1080p120 - HDR comes back with the 2160p shell when the game closes. Set the
-console to 1080p by hand if you prefer the shell itself to be 1080p (then every
-title, enabled or not, is at 1080p; the plugin still asks for 1080p120).
+**HDR stays on at 1080p120 (1.0.7).** A title asks for HDR with
+`sceVideoOutConfigureOutputMode_`, and that call is only a colour-space request
+(`colorimetry` 12 = BT.2020 + PQ): its resolution and refresh are the console's
+system mode, so the console's answer to it on a 4K shell is **2160p60 HDR** - a
+mode this display cannot lock, and a black screen. The plugin therefore sets
+the colour space itself with `sceAvSettingChangeOutputMode3`, on the 1080p120
+mode that is already on screen (the same call that made the switch), and answers
+the title's own request so the console never leaves 1080p120:
+
+```
+game: ConfigureOutputMode_ mode at 0x7eeb1fd80: size=0x20 enc=255 range=255 colorimetry=12 (HDR BT.2020 PQ) depth=255 ...
+game: the title's colour space (HDR BT.2020 PQ) asked for on top of 1080p120: res=11 refresh=13 enc=1 range=1 colorimetry=12 depth=36 -> rc=0x0
+game: readback refresh=13 res=11 colorimetry=13 depth=36
+game: the title's own call was not made - a console set to 4K applies it as 2160p60 HDR; the display stays on 1080p120
+```
+
+`colorimetry=13` in the readback is the console reporting HDR on (SDR reads 2).
+Nothing to set: with **HDR off in the PS4 settings**, or on a display without
+HDR, the colour space is left alone and a title does not even offer its HDR
+switch (measured on a 1080p SDR monitor: Red Dead Redemption 2's HDR switch is
+gone). Red Dead Redemption 2 sends its request only when the in-game HDR switch
+is toggled, so toggle it once per launch; Crash Team Racing asks at start and
+comes up in HDR by itself. A console set to 1080p by hand works the same way
+(then every title, enabled or not, is at 1080p; the plugin still asks for
+1080p120).
 
 ### 4. Enable your games
 

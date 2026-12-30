@@ -204,7 +204,7 @@ def upload_prx(ftp: ftplib.FTP) -> None:
 
     The size has to come from LIST, not SIZE/RETR: GoldHEN's FTP server hands a
     fake-SELF (the prx is one) back decrypted, so SIZE and RETR report the
-    unpacked ELF - a 92,224-byte prx reads back as 115,056 bytes with a
+    unpacked ELF - a 92,848-byte prx reads back as 116,272 bytes with a
     different sha256. LIST reports the bytes that were actually stored, which
     is what this compares. What the console really loaded is in the plugin's
     own log: `[hz120] plugin_load 1.0.5 ...` for each title it runs in

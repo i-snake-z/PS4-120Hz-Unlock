@@ -107,6 +107,44 @@ that marker always - `revert_mode(&pre, ...)` restores the saved descriptor as i
 is, resolution included - so the console would have been asked for the saved
 1080p@60 before the switch. That is the path the 1.0.6 rule closes.
 
+### HDR at 1080p120 (1.0.7)
+
+A title asks for HDR with `sceVideoOutConfigureOutputMode_`: a 32-byte mode
+struct on its stack with `colorimetry = 12` (BT.2020 + PQ) and its resolution
+and refresh left `0xff`/`~0` ("any") - CUSA03041's request at `0x7eeb1fd80`.
+That call is only a **colour-space switch**: the resolution and refresh in it
+are the console's system mode, and any concrete value is refused. Measured on a
+4K shell (EDID `0xd47b99b7`, CUSA03041, 1.0.6 probe), every form with a
+resolution in it came back `0x80290016`
+(`ORBIS_VIDEO_OUT_ERROR_UNSUPPORTED_OUTPUT_MODE`): `res=11 refresh=13
+colorimetry=12 depth=36`, the same at `depth=24`, and `res=11` with the refresh
+left "any". So the console's HDR is 2160p60 HDR - a mode a 1080p120 display
+cannot lock - and passing the request through is a black screen.
+
+The colour space is therefore applied by `sceAvSettingChangeOutputMode3`, the
+call that owns the display, on the 1080p120 mode already on screen
+(`guard_vout_config` in `plugin/main.c`):
+
+1. the descriptor is the **current** mode (`read_cur`) with `colorimetry` set to
+   12 for an HDR ask and to the console's own SDR value otherwise, `depth` 36
+   for the HDR ask (24 for SDR), `resolution=11`, `refresh=13`;
+2. `ask_mode()` makes the call - the `Ask` fails with `0x809a0005` on flag 0 and
+   is taken with flag `0x8000` - and retries once at `depth=24` if 36 is refused;
+3. `read_cur` reads the result back: **`colorimetry` becomes 13** where SDR
+   reads 2, and `depth` 36. That readback is what says HDR is on;
+4. the title's own call is then answered by the plugin on a 4K shell (it would
+   otherwise go to 2160p60 HDR), and forwarded on a shell set to 1080p, where it
+   lands on 1080p60 HDR and the re-ask brings it back to 1080p120 at depth 36.
+
+Measured on the 4K shell, CUSA03041 (RDR2, `logs/run6.log` in the working
+session): `rc=0x0`, `readback refresh=13 res=11 colorimetry=13 depth=36`, HDR on
+at 1080p120 without leaving the mode, and no 2160p or 60 Hz step in the log.
+Byte 6 of the descriptor is the colour space in both directions after all
+(`common/avs.h` said it was request-only), which is why the readback is the
+HDR indicator. With HDR off in the PS4 settings, or a display without HDR, the
+colour space is left alone: the game's HDR switch is not even offered there
+(1080p SDR monitor, CUSA03041).
+
 ### 0x7000
 
 `0x7000` is the device id the working call is made against. It was the one value

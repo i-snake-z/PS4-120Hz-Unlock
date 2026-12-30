@@ -69,9 +69,12 @@ typedef struct {
  * The colour space byte is where a title's own mode says HDR: CUSA03041 asks
  * for HDR with colorimetry = 12 (BT.2020 + PQ) in sceVideoOutConfigureOutputMode_
  * and passes 0xff ("any") when it does not ask for it (both measured on the
- * console, the mode struct on the title's stack at 0x7eeb1fd80). The descriptor
- * the getter returns reads colorimetry = 2 in either state, so the two are not
- * the same field: only a request carries the HDR colour space.
+ * console, the mode struct on the title's stack at 0x7eeb1fd80).
+ *
+ * It is also the byte sceAvSettingChangeOutputMode3 takes: asking for 12 lands
+ * on the display at 1080p120 (with depth 36, 1.0.7), and the getter then reads
+ * colorimetry = 13 back where an SDR mode reads 2 - the readback is how HDR is
+ * confirmed, not just the request.
  */
 #define AVS_COLOR_ANY     0xffu
 #define AVS_COLOR_BT2020PQ 12u
