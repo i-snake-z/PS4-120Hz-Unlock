@@ -8,6 +8,7 @@ for each game, and the place to add the next title.
 | Folder | Game | Title ID | `.ini` (this plugin) | `.xml` (GoldHEN patch) | Result |
 |---|---|---|---|---|---|
 | [`CUSA03173/`](CUSA03173/) | Bloodborne 01.09 | `CUSA03173` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
+| [`CUSA57547/`](CUSA57547/) | Call of Duty: Black Ops 01.08 | `CUSA57547` | `hz120=1 cap=60` | - | locked at 60 fps, no patch; cap 120 does not work on this title, 60 fps on 120 Hz still has lower input lag than 60 Hz |
 | [`CUSA20499/`](CUSA20499/) | Cuphead 01.04 | `CUSA20499` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA13795/`](CUSA13795/) | Crash Team Racing Nitro-Fueled 01.21 | `CUSA13795` | `hz120=1 cap=40` | - | locked at 40 fps, no patch |
 | [`CUSA07439/`](CUSA07439/) | DARK SOULS III: The Fire Fades Edition 01.03 | `CUSA07439` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |

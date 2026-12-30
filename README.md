@@ -84,10 +84,22 @@ its intended 60 frames per second while the HDMI link never leaves 1080p120. A
 title whose logic steps a fixed 1/60 s per frame is the case for it: at 120 fps
 it runs at double speed (Sonic Mania), so it wants `cap=60` or 120 Hz off.
 
-**What a cap cannot do:** it throttles *presentation*. A title that renders
-without waiting on its flips is not slowed down by it, and a title that reads the
-output refresh and scales its logic by that number still sees 120 Hz - for those,
-leave 120 Hz off for that game.
+**A title that never imports the flip-rate call (1.0.8).** The cap is applied
+through the title's own `sceVideoOutSetFlipRate` import slot, and some titles
+import only a handful of the VideoOut functions - Call of Duty: Black Ops
+imports 4 of 41 and the flip-rate call is not one of them. The cap used to be a
+silent no-op there. The plugin now sets the divider itself, once, on the flip
+handle the title flips with - same call, same arithmetic, so 60 means 60 on
+those titles too (and every preset that does import the call takes the old
+path, unchanged).
+
+**What a cap cannot do:** it throttles *presentation*, not the game's code. A
+title whose frame limiter cannot ride on the display can still be brought back
+to 60 by `cap=60` on a 120 Hz output (Call of Duty: Black Ops: at cap 120 the
+fps counter read 30-150 and the game stuttered, at cap 60 it holds 60 - and the
+120 Hz output still means less input lag than a 60 Hz output). But a title that
+reads the output refresh and scales its logic by that number still sees 120 Hz -
+for those, leave 120 Hz off for that game.
 
 ---
 
@@ -203,7 +215,7 @@ That is the plugin install too. At start the app looks for
 `/data/GoldHEN/plugins/hz120.prx` and, when it is not there, fetches
 `build/hz120.prx` from the repo, checks it against the size and sha256 in the
 manifest and writes it `0777` - the mode GoldHEN's loader needs. The message line
-then says `PLUGIN 1.0.7 INSTALLED FROM THE REPO` and the top bar reads
+then says `PLUGIN 1.0.8 INSTALLED FROM THE REPO` and the top bar reads
 `PLUGIN OK`. The console needs the internet **once**, on that first start; after
 that nothing is downloaded unless you accept an update.
 
@@ -233,7 +245,7 @@ Two gotchas on the console (the klog lines are in [docs/build.md](docs/build.md)
   hands it back *decrypted*, so `SIZE`/`RETR` report an unpacked ELF (116,272
   bytes, not 92,848); `LIST` shows the real size and the console loads the file
   fine. What actually ran is line 1 of `/data/hz120/hz120-<TITLE_ID>.log`
-  (`plugin_load 1.0.7 ...`).
+  (`plugin_load 1.0.8 ...`).
 
 The app repairs the mode on every start, so a plugin it wrote itself never hits
 either problem.
@@ -442,6 +454,7 @@ app, so **Triangle** applies them straight from the repo - no FTP, no copy.
 | Game | Title ID | Hardware tested on | App setting | Needs first | Result |
 |---|---|---|---|---|---|
 | **Bloodborne** 01.09 | `CUSA03173` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
+| **Call of Duty: Black Ops** 01.08 | `CUSA57547` | PS4 PRO | 120 HZ ON, **CAP 60 FPS** | nothing | cap 120 does not work on this title (the fps counter jumps between 30 and 150, the game stutters); at 60 fps it holds steady on a 120 Hz output and the input lag is lower than on a 60 Hz output |
 | **Cuphead** 01.04 | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
 | **Crash Team Racing Nitro-Fueled** 01.21 | `CUSA13795` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | locked at 40 fps on a 120 Hz output |
 | **DARK SOULS III: The Fire Fades Edition** 01.03 | `CUSA07439` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |

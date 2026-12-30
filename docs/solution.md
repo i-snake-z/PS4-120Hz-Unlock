@@ -289,6 +289,39 @@ divider the ini asks for. The plugin also tries to point a hook at
 not import it, so the reading is the overlay's; in titles that do poll it the
 log gets `flips: N in 2.000 s = X fps` lines.
 
+#### A title that imports no `SetFlipRate` at all (1.0.8)
+
+CUSA57547 (Call of Duty: Black Ops) imports **4 of the 41 VideoOut names** -
+`Open`, `SubmitFlip`, `SetBufferAttribute`, `RegisterBuffers` - and
+`sceVideoOutSetFlipRate` is not one of them. There is no slot to point, so the
+1.0.7 plugin logged:
+
+```
+[hz120] cap: want=60 display=120Hz -> divisor=1 gives=60 fps
+[hz120] import setfliprate: no data slot in the eboot holds 0x80045fde0 - nothing pointed
+[hz120] cap: the SetFlipRate import of this title was not found - no cap
+```
+
+and the cap did nothing: the title ran free, the overlay read 30-150 fps. The
+SubmitFlip slot *is* imported, so its hook fires on every frame
+(`g_flip_hooked`). When the SetFlipRate import is missing but that slot was
+hooked, `cap_install` sets `g_cap_direct` and `watch_submitflip` makes the same
+call itself, **once**, on the handle the title's own first flip carries:
+
+```
+[hz120] cap: SetFlipRate(handle=1309737216, rate=1) rc=0x00000000 -> 60 fps (cap=60)
+```
+
+Same divisor arithmetic as the hooked path (`120 / (divisor + 1)`), so the cap
+means what it always did; `cap=0` and every title that does import the call are
+untouched (`g_cap_direct` is only set when the import is absent). Measured: at
+`cap=60` the title holds a steady 60 fps on 120 Hz. At `cap=120` (rate 0 = a
+flip on every vblank = the console's default) there is nothing to set and the
+title still swings 30-150: its limiter is its own, so the preset for it is
+`cap=60`. A one-flip-in-flight pacer in the SubmitFlip hook (hold the flip while
+more than one earlier one is still pending, judged on `sceVideoOutGetFlipStatus`)
+was tried for the 120 case and dropped - the game still swung.
+
 A title that steps its logic by a fixed 1/60 s per presented frame cannot be
 helped by a setting: at 120 fps it runs at double speed, so the answer is
 `cap=60` on a 120 Hz output - the display never leaves 1080p120 and the game
