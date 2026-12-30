@@ -59,6 +59,12 @@ typedef struct {
 #define AVS_HZ_60_CODE    3u
 #define AVS_RES_1080P     11u
 
+/* depth is the HDR switch of the descriptor: 24 = 8 bpc SDR, 36 = 12 bpc
+ * "deep colour", which is what the console reports while it outputs HDR
+ * (measured on CUSA03041 at 1080p60: depth=36). */
+#define AVS_DEPTH_SDR     24u
+#define AVS_DEPTH_HDR     36u
+
 /* Call shapes. NULL-able arguments are passed NULL, exactly as the accepted
  * call does: ChangeOutputMode3(device, NULL, NULL, &mode, NULL, NULL, flags).   */
 typedef int32_t (*avs_change3_fn)(uint64_t device, const void *p1, const uint32_t *p2,
@@ -89,23 +95,30 @@ static inline int avs_mode_valid(const AvsMode *m)
  * at, so that is what is asked for whatever the console is on now: a PS4 Pro
  * whose shell runs at 2160p60 would otherwise be asked for 2160p120 - a mode
  * the console does not have, answered with 0x809a0005 - and 120 Hz would never
- * happen on a 4K TV. Encoding, range and colorimetry stay the ones the console
- * is already using; the 20/24-bit depth is kept at 24 because 1080p120 at
- * 24 bpp is 297 MHz TMDS - inside HDMI 1.4b.
+ * happen on a 4K TV.
+ *
+ * Encoding, range, colorimetry and depth are the ones the source descriptor
+ * carries. Depth is the HDR bit of that descriptor (see AVS_DEPTH_*): keeping
+ * it is what lets an HDR mode - the console's own, or one a title asks for -
+ * be asked for at 120 Hz too. Whether the console and the display take
+ * 1080p120 at that depth is the call's own answer, and the caller falls back
+ * to 24 bits when it is refused (ask_120 in plugin/main.c).
  *
  * The way back is avs_mode_build_60 below: the descriptor that was on screen
  * before the switch (2160p included) is what gets restored.
  */
 static inline void avs_mode_build_120(AvsMode *out, const AvsMode *cur)
 {
-	int have = avs_mode_valid(cur);
+	int     have  = avs_mode_valid(cur);
+	uint8_t depth = (have && cur->depth != 0u && cur->depth != 0xffu) ? cur->depth
+	                                                                   : AVS_DEPTH_SDR;
 
 	memset(out, 0xff, sizeof(*out));
 	out->size       = (uint32_t)sizeof(*out);
 	out->encoding   = have ? cur->encoding : 1u;
 	out->range      = have ? cur->range : 1u;
 	out->colorimetry = have ? cur->colorimetry : 1u;
-	out->depth      = 24u;
+	out->depth      = depth;
 	out->resolution = (uint64_t)AVS_RES_1080P;
 	out->refresh_rate = AVS_HZ_120_CODE;
 	out->reserved[0] = 0u;

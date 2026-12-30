@@ -320,6 +320,28 @@ static int32_t ask_mode(const AvsMode *mode)
 	}
 	return r;
 }
+
+/*
+ * The 120 Hz request as avs_mode_build_120 built it, depth included: a depth
+ * above 24 bits is the console's HDR mode (36 = 12 bpc deep colour, measured on
+ * CUSA03041 at 1080p60). Whether 1080p120 exists at that depth is the console's
+ * answer; when it says no, the request is repeated at 24 bits so that 120 Hz
+ * itself is not lost to the HDR attempt. `want` is left holding the mode that
+ * was finally asked for, so the caller's log and readback describe the real
+ * request. A depth of 24 (SDR) is asked once, exactly as before.
+ */
+static int32_t ask_120(AvsMode *want, const char *why)
+{
+	int32_t r = ask_mode(want);
+
+	if (r != 0 && want->depth != AVS_DEPTH_SDR) {
+		hlog("%s: depth=%u at res=11 refresh=13 was refused (rc=0x%08x) - asking again at depth=24 (SDR, no HDR)",
+		     why, (unsigned)want->depth, (unsigned)r);
+		want->depth = AVS_DEPTH_SDR;
+		r = ask_mode(want);
+	}
+	return r;
+}
 /* --------------------------------------------------- the calls, resolved --- */
 
 static avs_init_fn     g_fn_init;
@@ -713,7 +735,7 @@ static void switch_to_120(const HzCfg *cfg)
 	     (unsigned long long)cur.resolution, (unsigned)want.encoding, (unsigned)want.range,
 	     (unsigned)want.colorimetry, (unsigned)want.depth);
 
-	r = ask_mode(&want);
+	r = ask_120(&want, "switch");
 	if (r != 0) {
 		hlog("switch: ChangeOutputMode3 rc=0x%08x - the mode was NOT changed", (unsigned)r);
 		marker_remove();
@@ -729,9 +751,10 @@ static void switch_to_120(const HzCfg *cfg)
 		g_have_saved = 0;
 		return;
 	}
-	hlog("switch: readback refresh=%llu (%dHz) res=%llu enc=%u depth=%u",
+	hlog("switch: readback refresh=%llu (%dHz) res=%llu enc=%u range=%u color=%u depth=%u",
 	     (unsigned long long)back.refresh_rate, avs_hz_from_code(back.refresh_rate),
-	     (unsigned long long)back.resolution, (unsigned)back.encoding, (unsigned)back.depth);
+	     (unsigned long long)back.resolution, (unsigned)back.encoding, (unsigned)back.range,
+	     (unsigned)back.colorimetry, (unsigned)back.depth);
 	if (back.refresh_rate != AVS_HZ_120_CODE) {
 		hlog("switch: the console did not take 120 Hz - reverting");
 		revert_mode(&cur, "not-120");
@@ -1256,13 +1279,18 @@ static int mode_slots(const char *name)
 typedef int32_t (*vo_submitflip_fn)(int32_t handle, int32_t buffer, int32_t flip_mode, int64_t flip_arg);
 
 static volatile int g_flip_calls;
-static int          g_watch_last = -2;
+static uint64_t     g_watch_key;
+static int          g_watch_have;
 static uint64_t     g_watch_next;      /* sdk process time of the next read */
 
+/* The whole descriptor is compared, depth included: a display that has been
+ * moved to HDR (depth=36) or back to SDR (depth=24) is a change worth a line
+ * even when the refresh and the resolution are the same as before. */
 static void watch_poll(int force)
 {
 	AvsMode  m;
 	uint64_t now = sceKernelGetProcessTime();
+	uint64_t key;
 	int      hz;
 
 	if (!force && now < g_watch_next)
@@ -1271,12 +1299,17 @@ static void watch_poll(int force)
 	if (read_cur(&m) != 0)
 		return;
 	hz = avs_hz_from_code(m.refresh_rate);
-	if (hz == g_watch_last)
+	key = ((uint64_t)m.encoding << 56) | ((uint64_t)m.range << 48) |
+	      ((uint64_t)m.colorimetry << 40) | ((uint64_t)m.depth << 32) |
+	      ((uint64_t)m.refresh_rate << 16) | ((uint64_t)m.resolution & 0xffu);
+	if (g_watch_have && key == g_watch_key)
 		return;
-	g_watch_last = hz;
-	hlog("watch: t=%llu ms after %d flips the display is refresh=%llu (%dHz) res=%llu",
+	g_watch_have = 1;
+	g_watch_key = key;
+	hlog("watch: t=%llu ms after %d flips the display is refresh=%llu (%dHz) res=%llu enc=%u range=%u color=%u depth=%u",
 	     (unsigned long long)(now / 1000ULL), (int)g_flip_calls,
-	     (unsigned long long)m.refresh_rate, hz, (unsigned long long)m.resolution);
+	     (unsigned long long)m.refresh_rate, hz, (unsigned long long)m.resolution,
+	     (unsigned)m.encoding, (unsigned)m.range, (unsigned)m.colorimetry, (unsigned)m.depth);
 }
 
 static int32_t watch_submitflip(int32_t handle, int32_t buffer, int32_t flip_mode, int64_t flip_arg)
@@ -1315,6 +1348,24 @@ static void dump_eboot_qwords(const char *what, uint64_t p)
 	     (unsigned long long)((const uint64_t *)p)[2], (unsigned long long)((const uint64_t *)p)[3]);
 }
 
+/*
+ * The mode arguments of the two VideoOut calls below are structures on the
+ * title's stack (0x7eeb1fd80, size 0x20 on CUSA03041): eight qwords are written
+ * to the log so the shape of a request - an HDR one above all - can be read
+ * back. Nothing outside the stack window is ever read, so a pointer that is not
+ * a stack one is simply not dumped.
+ */
+static void dump_stack_qwords(const char *what, uint64_t p)
+{
+	if (p < 0x7e0000000ULL || p + 64ULL > 0x800000000ULL || (p & 7u) != 0)
+		return;
+	hlog("%s at 0x%llx: %llx %llx %llx %llx | %llx %llx %llx %llx", what, (unsigned long long)p,
+	     (unsigned long long)((const uint64_t *)p)[0], (unsigned long long)((const uint64_t *)p)[1],
+	     (unsigned long long)((const uint64_t *)p)[2], (unsigned long long)((const uint64_t *)p)[3],
+	     (unsigned long long)((const uint64_t *)p)[4], (unsigned long long)((const uint64_t *)p)[5],
+	     (unsigned long long)((const uint64_t *)p)[6], (unsigned long long)((const uint64_t *)p)[7]);
+}
+
 /* Put the display back on 120 Hz if the title has just moved it, and say so. */
 static void reassert_120(const char *why)
 {
@@ -1336,7 +1387,7 @@ static void reassert_120(const char *why)
 	     (unsigned long long)cur.refresh_rate, avs_hz_from_code(cur.refresh_rate),
 	     (unsigned long long)cur.resolution);
 	avs_mode_build_120(&want, &cur);
-	r = ask_mode(&want);
+	r = ask_120(&want, why);
 	if (r != 0) {
 		hlog("%s: re-ask rc=0x%08x - the display stays at %dHz", why, (unsigned)r,
 		     avs_hz_from_code(cur.refresh_rate));
@@ -1353,10 +1404,12 @@ static int64_t guard_vout_config(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 {
 	vo_generic_fn orig = (vo_generic_fn)g_fn_vout_config;
 
-	hlog("game: sceVideoOutConfigureOutputMode_(0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx)",
+	hlog("game: sceVideoOutConfigureOutputMode_(0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx) switched=%d",
 	     (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
-	     (unsigned long long)a4, (unsigned long long)a5, (unsigned long long)a6);
+	     (unsigned long long)a4, (unsigned long long)a5, (unsigned long long)a6, g_switched);
 	dump_eboot_qwords("game: cfg arg1", a1);
+	dump_stack_qwords("game: cfg arg1 stack", a1);
+	dump_stack_qwords("game: cfg arg3 stack", a3);
 	if (g_switched) {
 		reassert_120("game ConfigureOutputMode_");
 		hlog("game: ConfigureOutputMode_ answered 0, the title's own mode was not applied");
@@ -1371,11 +1424,37 @@ static int64_t guard_vout_setany(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 	vo_generic_fn orig = (vo_generic_fn)g_fn_vout_setany;
 	int64_t       r = orig(a1, a2, a3, a4, a5, a6);
 
-	hlog("game: sceVideoOutModeSetAny_(0x%llx, 0x%llx, 0x%llx, 0x%llx) rc=0x%08x",
+	hlog("game: sceVideoOutModeSetAny_(0x%llx, 0x%llx, 0x%llx, 0x%llx) rc=0x%llx switched=%d",
 	     (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
-	     (unsigned long long)a4, (unsigned)r);
+	     (unsigned long long)a4, (unsigned long long)r, g_switched);
+	dump_stack_qwords("game: setany arg1 stack", a1);
 	if (g_switched)
 		reassert_120("after the title's ModeSetAny_");
+	return r;
+}
+
+/*
+ * The rewrite as the title's own call: the title's arguments, only the mode
+ * replaced - with the same HDR-depth fallback ask_120 makes for the plugin's
+ * own request (a depth the console refuses is asked again at 24 bits).
+ */
+static int32_t ask_as_game(avs_change3_fn orig, uint64_t dev, const void *p1, const uint32_t *p2,
+                           AvsMode *want, const uint32_t *p4, const void *p5, uint64_t flags)
+{
+	int32_t r = orig(dev, p1, p2, want, p4, p5, flags);
+
+	if (r == (int32_t)AVS_NOT_OFFERED) {
+		hlog("game: 120 Hz rewrite answered 0x809a0005 - one retry with flag 0x8000");
+		r = orig(dev, p1, p2, want, p4, p5, flags | AVS_FLAG_CONFIRM);
+	}
+	if (r != 0 && want->depth != AVS_DEPTH_SDR) {
+		hlog("game: depth=%u at res=11 refresh=13 was refused (rc=0x%08x) - asking again at depth=24 (SDR, no HDR)",
+		     (unsigned)want->depth, (unsigned)r);
+		want->depth = AVS_DEPTH_SDR;
+		r = orig(dev, p1, p2, want, p4, p5, flags);
+		if (r == (int32_t)AVS_NOT_OFFERED)
+			r = orig(dev, p1, p2, want, p4, p5, flags | AVS_FLAG_CONFIRM);
+	}
 	return r;
 }
 
@@ -1410,17 +1489,13 @@ static int32_t guard_change3(uint64_t dev, const void *p1, const uint32_t *p2, c
 		return orig(dev, p1, p2, mode, p4, p5, flags);
 
 	avs_mode_build_120(&want, mode);
-	r = orig(dev, p1, p2, &want, p4, p5, flags);
-	if (r == (int32_t)AVS_NOT_OFFERED) {
-		hlog("game: 120 Hz rewrite answered 0x809a0005 - one retry with flag 0x8000");
-		r = orig(dev, p1, p2, &want, p4, p5, flags | AVS_FLAG_CONFIRM);
-	}
+	r = ask_as_game(orig, dev, p1, p2, &want, p4, p5, flags);
 	if (r != 0)
 		hlog("game: 120 Hz rewrite rc=0x%08x - answering 0, the display is left at 120 Hz",
 		     (unsigned)r);
 	else
-		hlog("game: request rewritten to refresh=13 (120Hz) res=%llu - 120 Hz stays on",
-		     (unsigned long long)want.resolution);
+		hlog("game: request rewritten to refresh=13 (120Hz) res=%llu depth=%u - 120 Hz stays on",
+		     (unsigned long long)want.resolution, (unsigned)want.depth);
 	return 0;
 }
 
@@ -1570,7 +1645,7 @@ plugin_load(int32_t argc, const char *argv[])
 
 	/* HZ120_VERSION (common/hzcfg.h) is the release number the app logs too;
 	 * the old internal "vN" build counter it replaces is in git history */
-	hlog("plugin_load " HZ120_VERSION " (hz120 + 15s keep + fliprate cap + VideoOut mode guard + flip watch) title=%s name=%s appver=%s goldhen_sdk=0x%08x",
+	hlog("plugin_load " HZ120_VERSION " (hz120 + 15s keep + fliprate cap + VideoOut mode guard + flip watch + HDR depth) title=%s name=%s appver=%s goldhen_sdk=0x%08x",
 	     g_title, name, ver, (unsigned)sdk);
 
 	read_title_cfg(&cfg);
