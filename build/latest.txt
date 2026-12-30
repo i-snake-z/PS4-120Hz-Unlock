@@ -2,10 +2,10 @@
 # The app fetches this at startup (config.h REMOTE_MANIFEST) and offers the
 # update when version= is newer than its own HZ120_VERSION. prx_size= and
 # pkg_size= are the byte counts; the sha256s are checked on what arrived.
-version=1.0.8
+version=1.0.9
 prx=hz120.prx
 prx_size=92848
-prx_sha256=118e7ea9d7d4f2bd20e17556b171d158025529626fabf94929b4100df5067801
+prx_sha256=591110f5893a2f2bf0a4249e8819dda1b42fa761b64dfcd9130898af1251101f
 pkg=IV0000-HZCF00001_00-HZ120CFG00000000.pkg
 pkg_size=6619136
-pkg_sha256=ec34e459847aeb6769a5f3e9163743521d88380f8803f1d2aa7fb211d7e15a34
+pkg_sha256=f04bf38f8543d429751ebcb33492295977633a1cdeae6498955d09c2e6b93ce6

@@ -32,7 +32,9 @@ enabled starts, and the shell's own 2160p60 is back the moment the game closes
   write two text files (`/data/hz120/<TITLE_ID>.ini` and the title's line in
   `/data/GoldHEN/plugins.ini`); it never changes the display itself. From the
   repo over HTTPS it also installs the plugin when it is missing and offers a
-  newer build at startup ([docs/remote.md](docs/remote.md)).
+  newer build at startup ([docs/remote.md](docs/remote.md)). The screens are in
+  the console's own language - en, pt-PT, pt-BR, es, fr, de, it, nl
+  ([docs/ui.md](docs/ui.md), "The language").
 
 **Both jobs are one plugin.** The 120 Hz switch *and* the frame-rate cap live in
 `hz120.prx` (the cap is the `cap=` key of the title's ini). It is **not** a
@@ -215,7 +217,7 @@ That is the plugin install too. At start the app looks for
 `/data/GoldHEN/plugins/hz120.prx` and, when it is not there, fetches
 `build/hz120.prx` from the repo, checks it against the size and sha256 in the
 manifest and writes it `0777` - the mode GoldHEN's loader needs. The message line
-then says `PLUGIN 1.0.8 INSTALLED FROM THE REPO` and the top bar reads
+then says `PLUGIN 1.0.9 INSTALLED FROM THE REPO` and the top bar reads
 `PLUGIN OK`. The console needs the internet **once**, on that first start; after
 that nothing is downloaded unless you accept an update.
 
@@ -245,7 +247,7 @@ Two gotchas on the console (the klog lines are in [docs/build.md](docs/build.md)
   hands it back *decrypted*, so `SIZE`/`RETR` report an unpacked ELF (116,272
   bytes, not 92,848); `LIST` shows the real size and the console loads the file
   fine. What actually ran is line 1 of `/data/hz120/hz120-<TITLE_ID>.log`
-  (`plugin_load 1.0.8 ...`).
+  (`plugin_load 1.0.9 ...`).
 
 The app repairs the mode on every start, so a plugin it wrote itself never hits
 either problem.
