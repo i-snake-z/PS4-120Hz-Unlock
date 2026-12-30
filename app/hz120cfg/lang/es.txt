@@ -1,0 +1,82 @@
+# Spanish. Keys are en.txt's (the master; its header says how a file is read
+# and what tools/mklang.py checks in it). Characters: ASCII and Latin-1 only.
+
+# cabecera
+hdr_app = 120HZ UNLOCK
+chip_plugin_ok = PLUGIN OK
+chip_plugin_missing = FALTA EL PLUGIN
+chip_no_goldhen = SIN GOLDHEN
+chip_update = ACTUALIZAR %s
+chip_tv = TV 0X%08X
+chip_tv_unknown = TV DESCONOCIDA
+
+# seccion
+sec_games = JUEGOS
+sec_found = %d JUEGOS
+leg_off = APAGADO
+leg_other_tv = OTRA TV
+leg_120 = 120 HZ
+
+# linea de mensaje
+page_label = PÁGINA %d / %d
+
+# pie
+hint_enable = ACTIVAR / DESACTIVAR
+hint_cap = LÍMITE MENOS / MÁS
+hint_preset = OBTENER AJUSTE
+hint_move = MOVER
+hint_exit = SALIR
+
+# tarjeta
+tag_preset = AJUSTE
+tag_preset_ok = AJUSTE OK
+st_120_on = 120HZ SÍ
+st_120_off = 120HZ NO
+st_no_trust = SIN TRUST
+st_this_tv = ESTA TV
+st_other_tv = OTRA TV
+cap_off = SIN LÍMITE
+cap_fps = LÍMITE %d FPS
+
+# sin juegos
+no_titles = NO SE ENCUENTRAN JUEGOS
+
+# actualizacion
+upd_available = ACTUALIZACIÓN DISPONIBLE
+upd_build = ESTA VERSIÓN %s   ->   %s
+upd_files = PLUGIN hz120.prx  +  APP .pkg
+upd_now = ACTUALIZAR AHORA
+upd_not_now = AHORA NO
+upd_source = DEL REPO - SHA256 VERIFICADO ANTES DE INSTALAR
+upd_continue = CONTINUAR
+
+# mensajes
+msg_cannot_list = NO SE PUEDEN LISTAR LOS JUEGOS
+msg_list_full = LISTA LLENA: %d JUEGOS, %d FUERA
+msg_plugin_installed = PLUGIN %s INSTALADO DEL REPO
+msg_plugin_no_manifest = FALTA EL PLUGIN - SIN MANIFIESTO DEL REPO
+msg_plugin_dl_failed = FALTA EL PLUGIN - FALLÓ LA DESCARGA
+msg_plugin_write_failed = FALTA EL PLUGIN - NO SE PUDO ESCRIBIR
+msg_on_tv_unknown = %s SÍ - TV DESCONOCIDA, CUENTA DE 15 S
+msg_saved = %s: 120 HZ %s, %s - GUARDADO
+msg_cap_saved = %s: %s - GUARDADO
+msg_write_failed = ERROR AL GUARDAR %s
+msg_no_preset = SIN AJUSTE PARA %s
+msg_offline_no_preset = SIN CONEXIÓN - SIN AJUSTE PARA %s
+msg_preset_tv_unknown = %s: AJUSTE SÍ - TV DESCONOCIDA, 15 S
+msg_preset_saved = %s: AJUSTE 120 HZ %s, %s - GUARDADO
+msg_app_staged = APP %s EN /DATA/PKG - INSTALAR EN INSTALADOR DE PAQUETES
+word_on = SÍ
+word_off = NO
+
+# descarga y resultado
+dl_plugin = DESCARGANDO PLUGIN
+dl_app = DESCARGANDO APP
+dl_count = %s  %ld / %ld KB
+dl_saving = GUARDANDO APP EN /DATA/PKG
+res_plugin_dl_failed = FALLO LA DESCARGA DEL PLUGIN - NADA CAMBIÓ
+res_plugin_write_failed = NO SE PUDO ESCRIBIR EL PLUGIN
+res_app_dl_failed = PLUGIN ACTUALIZADO - FALLO LA DESCARGA DE LA APP
+res_app_write_failed = PLUGIN ACTUALIZADO - NO SE ESCRIBE /DATA/PKG
+res_done = PLUGIN ACTUALIZADO - APP EN /DATA/PKG
+res_done_note = CIERRA LA APP E INSTALA LA NUEVA APP\nAJUSTES > INSTALADOR DE PAQUETES

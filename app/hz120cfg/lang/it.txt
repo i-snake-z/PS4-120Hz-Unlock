@@ -1,0 +1,82 @@
+# Italian. Keys are en.txt's (the master; its header says how a file is read and
+# what tools/mklang.py checks in it). Characters: ASCII and Latin-1 only.
+
+# intestazione
+hdr_app = 120HZ UNLOCK
+chip_plugin_ok = PLUGIN OK
+chip_plugin_missing = PLUGIN ASSENTE
+chip_no_goldhen = NIENTE GOLDHEN
+chip_update = AGGIORNA %s
+chip_tv = TV 0X%08X
+chip_tv_unknown = TV SCONOSCIUTO
+
+# sezione
+sec_games = GIOCHI
+sec_found = %d GIOCHI
+leg_off = SPENTO
+leg_other_tv = ALTRA TV
+leg_120 = 120 HZ
+
+# riga del messaggio
+page_label = PAGINA %d / %d
+
+# piede
+hint_enable = ATTIVA / DISATTIVA
+hint_cap = LIMITE MENO / PIÙ
+hint_preset = PRENDI PROFILO
+hint_move = MUOVI
+hint_exit = ESCI
+
+# scheda
+tag_preset = PROFILO
+tag_preset_ok = PROFILO OK
+st_120_on = 120HZ SÌ
+st_120_off = 120HZ NO
+st_no_trust = NO TRUST
+st_this_tv = QUESTA TV
+st_other_tv = ALTRA TV
+cap_off = SENZA LIMITE
+cap_fps = LIMITE %d FPS
+
+# nessun gioco
+no_titles = NESSUN GIOCO TROVATO
+
+# aggiornamento
+upd_available = AGGIORNAMENTO DISPONIBILE
+upd_build = QUESTA VERSIONE %s   ->   %s
+upd_files = PLUGIN hz120.prx  +  APP .pkg
+upd_now = AGGIORNA ORA
+upd_not_now = NON ORA
+upd_source = DAL REPO - SHA256 VERIFICATO PRIMA DI INSTALLARE
+upd_continue = CONTINUA
+
+# messaggi
+msg_cannot_list = IMPOSSIBILE ELENCARE I GIOCHI
+msg_list_full = LISTA PIENA: %d GIOCHI, %d ESCLUSI
+msg_plugin_installed = PLUGIN %s INSTALLATO DAL REPO
+msg_plugin_no_manifest = PLUGIN ASSENTE - NESSUN MANIFEST NEL REPO
+msg_plugin_dl_failed = PLUGIN ASSENTE - DOWNLOAD FALLITO
+msg_plugin_write_failed = PLUGIN ASSENTE - SCRITTURA IMPOSSIBILE
+msg_on_tv_unknown = %s SÌ - TV SCONOSCIUTO, 15 S DI ATTESA
+msg_saved = %s: 120 HZ %s, %s - SALVATO
+msg_cap_saved = %s: %s - SALVATO
+msg_write_failed = SCRITTURA FALLITA PER %s
+msg_no_preset = NESSUN PROFILO PER %s
+msg_offline_no_preset = OFFLINE - NESSUN PROFILO PER %s
+msg_preset_tv_unknown = %s: PROFILO SÌ - TV SCONOSCIUTO, 15 S
+msg_preset_saved = %s: PROFILO 120 HZ %s, %s - SALVATO
+msg_app_staged = APP %s IN /DATA/PKG - INSTALLA DALL'INSTALLER PACCHETTI
+word_on = SÌ
+word_off = NO
+
+# download e risultato
+dl_plugin = DOWNLOAD PLUGIN
+dl_app = DOWNLOAD APP
+dl_count = %s  %ld / %ld KB
+dl_saving = SALVO APP IN /DATA/PKG
+res_plugin_dl_failed = DOWNLOAD PLUGIN FALLITO - NULLA È CAMBIATO
+res_plugin_write_failed = IMPOSSIBILE SCRIVERE IL FILE PLUGIN
+res_app_dl_failed = PLUGIN AGGIORNATO - DOWNLOAD APP FALLITO
+res_app_write_failed = PLUGIN AGGIORNATO - SCRITTURA /DATA/PKG
+res_done = PLUGIN AGGIORNATO - APP IN /DATA/PKG
+res_done_note = CHIUDI L'APP E INSTALLA LA NUOVA APP\nIMPOSTAZIONI > INSTALLER PACCHETTI

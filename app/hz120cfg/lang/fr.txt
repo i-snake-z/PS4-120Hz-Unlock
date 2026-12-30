@@ -1,0 +1,83 @@
+# French. Keys are en.txt's (the master; its header says how a file is read and
+# what tools/mklang.py checks in it). Characters: ASCII and Latin-1 only - no
+# oe ligature: write "oe".
+
+# en-tete
+hdr_app = 120HZ UNLOCK
+chip_plugin_ok = PLUGIN OK
+chip_plugin_missing = PLUGIN ABSENT
+chip_no_goldhen = PAS DE GOLDHEN
+chip_update = MISE À JOUR %s
+chip_tv = TV 0X%08X
+chip_tv_unknown = TV INCONNUE
+
+# section
+sec_games = JEUX
+sec_found = %d JEUX
+leg_off = DÉSACTIVÉ
+leg_other_tv = AUTRE TV
+leg_120 = 120 HZ
+
+# ligne de message
+page_label = PAGE %d / %d
+
+# pied
+hint_enable = ACTIVER / DÉSACTIVER
+hint_cap = LIMITE MOINS / PLUS
+hint_preset = OBTENIR PROFIL
+hint_move = DÉPLACER
+hint_exit = QUITTER
+
+# carte
+tag_preset = PROFIL
+tag_preset_ok = PROFIL OK
+st_120_on = 120HZ ON
+st_120_off = 120HZ OFF
+st_no_trust = TRUST KO
+st_this_tv = CETTE TV
+st_other_tv = AUTRE TV
+cap_off = SANS LIMITE
+cap_fps = LIMITE %d FPS
+
+# grille vide
+no_titles = AUCUN JEU TROUVÉ
+
+# mise a jour
+upd_available = MISE À JOUR DISPONIBLE
+upd_build = CETTE VERSION %s   ->   %s
+upd_files = PLUGIN hz120.prx  +  APP .pkg
+upd_now = METTRE À JOUR
+upd_not_now = PLUS TARD
+upd_source = DEPUIS LE REPO - SHA256 VÉRIFIÉ AVANT INSTALLATION
+upd_continue = CONTINUER
+
+# messages
+msg_cannot_list = IMPOSSIBLE DE LISTER LES JEUX
+msg_list_full = LISTE PLEINE: %d JEUX, %d EXCLUS
+msg_plugin_installed = PLUGIN %s INSTALLÉ DEPUIS LE REPO
+msg_plugin_no_manifest = PLUGIN ABSENT - PAS DE MANIFESTE DANS LE REPO
+msg_plugin_dl_failed = PLUGIN ABSENT - ÉCHEC DU TÉLÉCHARGEMENT
+msg_plugin_write_failed = PLUGIN ABSENT - ÉCRITURE IMPOSSIBLE
+msg_on_tv_unknown = %s ON - TV INCONNUE, DÉCOMPTE DE 15 S
+msg_saved = %s: 120 HZ %s, %s - ENREGISTRÉ
+msg_cap_saved = %s: %s - ENREGISTRÉ
+msg_write_failed = ÉCHEC D'ÉCRITURE POUR %s
+msg_no_preset = PAS DE PROFIL POUR %s
+msg_offline_no_preset = HORS LIGNE - PAS DE PROFIL POUR %s
+msg_preset_tv_unknown = %s: PROFIL ON - TV INCONNUE, 15 S
+msg_preset_saved = %s: PROFIL 120 HZ %s, %s - ENREGISTRÉ
+msg_app_staged = APP %s DANS /DATA/PKG - INSTALLER PAR L'INSTALLEUR DE PAQUETS
+word_on = ON
+word_off = OFF
+
+# telechargement et resultat
+dl_plugin = TÉLÉCHARGEMENT PLUGIN
+dl_app = TÉLÉCHARGEMENT APP
+dl_count = %s  %ld / %ld KB
+dl_saving = COPIE DE L'APP VERS /DATA/PKG
+res_plugin_dl_failed = ÉCHEC DU TÉLÉCHARGEMENT PLUGIN - RIEN CHANGÉ
+res_plugin_write_failed = ÉCRITURE DU FICHIER PLUGIN IMPOSSIBLE
+res_app_dl_failed = PLUGIN MIS À JOUR - ÉCHEC DU TÉLÉCHARGEMENT APP
+res_app_write_failed = PLUGIN MIS À JOUR - ÉCRITURE /DATA/PKG IMPOSSIBLE
+res_done = PLUGIN MIS À JOUR - APP DANS /DATA/PKG
+res_done_note = FERMEZ L'APP PUIS INSTALLEZ LA NOUVELLE APP\nPARAMÈTRES > INSTALLEUR DE PAQUETS

@@ -1,0 +1,82 @@
+# German. Keys are en.txt's (the master; its header says how a file is read and
+# what tools/mklang.py checks in it). Characters: ASCII and Latin-1 only.
+
+# Kopfzeile
+hdr_app = 120HZ UNLOCK
+chip_plugin_ok = PLUGIN OK
+chip_plugin_missing = PLUGIN FEHLT
+chip_no_goldhen = KEIN GOLDHEN
+chip_update = UPDATE %s
+chip_tv = TV 0X%08X
+chip_tv_unknown = TV UNBEKANNT
+
+# Abschnitt
+sec_games = SPIELE
+sec_found = %d SPIELE
+leg_off = AUS
+leg_other_tv = ANDERER TV
+leg_120 = 120 HZ
+
+# Meldungszeile
+page_label = SEITE %d / %d
+
+# Fusszeile
+hint_enable = AKTIVIEREN / DEAKTIVIEREN
+hint_cap = LIMIT NIEDRIGER / HÖHER
+hint_preset = PROFIL HOLEN
+hint_move = BEWEGEN
+hint_exit = BEENDEN
+
+# Karte
+tag_preset = PROFIL
+tag_preset_ok = PROFIL OK
+st_120_on = 120HZ AN
+st_120_off = 120HZ AUS
+st_no_trust = KEIN TRUST
+st_this_tv = DIESER TV
+st_other_tv = ANDERER
+cap_off = KEIN LIMIT
+cap_fps = LIMIT %d FPS
+
+# keine Titel
+no_titles = KEINE TITEL GEFUNDEN
+
+# Update
+upd_available = UPDATE VERFÜGBAR
+upd_build = DIESE VERSION %s   ->   %s
+upd_files = PLUGIN hz120.prx  +  APP .pkg
+upd_now = JETZT UPDATEN
+upd_not_now = SPÄTER
+upd_source = AUS DEM REPO - SHA256 VOR DEM INSTALLIEREN GEPRÜFT
+upd_continue = WEITER
+
+# Meldungen
+msg_cannot_list = TITEL KÖNNEN NICHT GELISTET WERDEN
+msg_list_full = LISTE VOLL: %d TITEL, %d FEHLEN
+msg_plugin_installed = PLUGIN %s AUS DEM REPO INSTALLIERT
+msg_plugin_no_manifest = PLUGIN FEHLT - KEIN MANIFEST IM REPO
+msg_plugin_dl_failed = PLUGIN FEHLT - DOWNLOAD FEHLGESCHLAGEN
+msg_plugin_write_failed = PLUGIN FEHLT - DATEI NICHT SCHREIBBAR
+msg_on_tv_unknown = %s AN - TV UNBEKANNT, 15 S COUNTDOWN
+msg_saved = %s: 120 HZ %s, %s - GESPEICHERT
+msg_cap_saved = %s: %s - GESPEICHERT
+msg_write_failed = SCHREIBEN FEHLGESCHLAGEN FÜR %s
+msg_no_preset = KEIN PROFIL FÜR %s
+msg_offline_no_preset = OFFLINE - KEIN PROFIL FÜR %s
+msg_preset_tv_unknown = %s: PROFIL AN - TV UNBEKANNT, 15 S
+msg_preset_saved = %s: PROFIL 120 HZ %s, %s - GESPEICHERT
+msg_app_staged = APP %s IN /DATA/PKG - AUS DEM PAKET-INSTALLER INSTALLIEREN
+word_on = AN
+word_off = AUS
+
+# Download und Ergebnis
+dl_plugin = PLUGIN WIRD GELADEN
+dl_app = APP WIRD GELADEN
+dl_count = %s  %ld / %ld KB
+dl_saving = APP NACH /DATA/PKG SPEICHERN
+res_plugin_dl_failed = PLUGIN-DOWNLOAD FEHLGESCHLAGEN - NICHTS GEÄNDERT
+res_plugin_write_failed = PLUGIN-DATEI KONNTE NICHT GESCHRIEBEN WERDEN
+res_app_dl_failed = PLUGIN AKTUALISIERT - APP-DOWNLOAD FEHLGESCHLAGEN
+res_app_write_failed = PLUGIN AKTUALISIERT - /DATA/PKG NICHT BESCHREIBBAR
+res_done = PLUGIN AKTUALISIERT - APP IN /DATA/PKG
+res_done_note = APP SCHLIESSEN, DANN NEUE APP INSTALLIEREN\nEINSTELLUNGEN > PAKET-INSTALLER

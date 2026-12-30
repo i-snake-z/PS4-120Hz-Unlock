@@ -75,14 +75,483 @@ static const char *const k_en[STR_COUNT] = {
 	"CLOSE THE APP, THEN INSTALL THE NEW APP\nSETTINGS > PACKAGE INSTALLER", /* res_done_note */
 };
 
+static const char *const k_de[STR_COUNT] = {
+	"120HZ UNLOCK", /* hdr_app */
+	"PLUGIN OK", /* chip_plugin_ok */
+	"PLUGIN FEHLT", /* chip_plugin_missing */
+	"KEIN GOLDHEN", /* chip_no_goldhen */
+	"UPDATE %s", /* chip_update */
+	"TV 0X%08X", /* chip_tv */
+	"TV UNBEKANNT", /* chip_tv_unknown */
+	"SPIELE", /* sec_games */
+	"%d SPIELE", /* sec_found */
+	"AUS", /* leg_off */
+	"ANDERER TV", /* leg_other_tv */
+	"120 HZ", /* leg_120 */
+	"SEITE %d / %d", /* page_label */
+	"AKTIVIEREN / DEAKTIVIEREN", /* hint_enable */
+	"LIMIT NIEDRIGER / HÖHER", /* hint_cap */
+	"PROFIL HOLEN", /* hint_preset */
+	"BEWEGEN", /* hint_move */
+	"BEENDEN", /* hint_exit */
+	"PROFIL", /* tag_preset */
+	"PROFIL OK", /* tag_preset_ok */
+	"120HZ AN", /* st_120_on */
+	"120HZ AUS", /* st_120_off */
+	"KEIN TRUST", /* st_no_trust */
+	"DIESER TV", /* st_this_tv */
+	"ANDERER", /* st_other_tv */
+	"KEIN LIMIT", /* cap_off */
+	"LIMIT %d FPS", /* cap_fps */
+	"KEINE TITEL GEFUNDEN", /* no_titles */
+	"UPDATE VERFÜGBAR", /* upd_available */
+	"DIESE VERSION %s   ->   %s", /* upd_build */
+	"PLUGIN hz120.prx  +  APP .pkg", /* upd_files */
+	"JETZT UPDATEN", /* upd_now */
+	"SPÄTER", /* upd_not_now */
+	"AUS DEM REPO - SHA256 VOR DEM INSTALLIEREN GEPRÜFT", /* upd_source */
+	"WEITER", /* upd_continue */
+	"TITEL KÖNNEN NICHT GELISTET WERDEN", /* msg_cannot_list */
+	"LISTE VOLL: %d TITEL, %d FEHLEN", /* msg_list_full */
+	"PLUGIN %s AUS DEM REPO INSTALLIERT", /* msg_plugin_installed */
+	"PLUGIN FEHLT - KEIN MANIFEST IM REPO", /* msg_plugin_no_manifest */
+	"PLUGIN FEHLT - DOWNLOAD FEHLGESCHLAGEN", /* msg_plugin_dl_failed */
+	"PLUGIN FEHLT - DATEI NICHT SCHREIBBAR", /* msg_plugin_write_failed */
+	"%s AN - TV UNBEKANNT, 15 S COUNTDOWN", /* msg_on_tv_unknown */
+	"%s: 120 HZ %s, %s - GESPEICHERT", /* msg_saved */
+	"%s: %s - GESPEICHERT", /* msg_cap_saved */
+	"SCHREIBEN FEHLGESCHLAGEN FÜR %s", /* msg_write_failed */
+	"KEIN PROFIL FÜR %s", /* msg_no_preset */
+	"OFFLINE - KEIN PROFIL FÜR %s", /* msg_offline_no_preset */
+	"%s: PROFIL AN - TV UNBEKANNT, 15 S", /* msg_preset_tv_unknown */
+	"%s: PROFIL 120 HZ %s, %s - GESPEICHERT", /* msg_preset_saved */
+	"APP %s IN /DATA/PKG - AUS DEM PAKET-INSTALLER INSTALLIEREN", /* msg_app_staged */
+	"AN", /* word_on */
+	"AUS", /* word_off */
+	"PLUGIN WIRD GELADEN", /* dl_plugin */
+	"APP WIRD GELADEN", /* dl_app */
+	"%s  %ld / %ld KB", /* dl_count */
+	"APP NACH /DATA/PKG SPEICHERN", /* dl_saving */
+	"PLUGIN-DOWNLOAD FEHLGESCHLAGEN - NICHTS GEÄNDERT", /* res_plugin_dl_failed */
+	"PLUGIN-DATEI KONNTE NICHT GESCHRIEBEN WERDEN", /* res_plugin_write_failed */
+	"PLUGIN AKTUALISIERT - APP-DOWNLOAD FEHLGESCHLAGEN", /* res_app_dl_failed */
+	"PLUGIN AKTUALISIERT - /DATA/PKG NICHT BESCHREIBBAR", /* res_app_write_failed */
+	"PLUGIN AKTUALISIERT - APP IN /DATA/PKG", /* res_done */
+	"APP SCHLIESSEN, DANN NEUE APP INSTALLIEREN\nEINSTELLUNGEN > PAKET-INSTALLER", /* res_done_note */
+};
+
+static const char *const k_es[STR_COUNT] = {
+	"120HZ UNLOCK", /* hdr_app */
+	"PLUGIN OK", /* chip_plugin_ok */
+	"FALTA EL PLUGIN", /* chip_plugin_missing */
+	"SIN GOLDHEN", /* chip_no_goldhen */
+	"ACTUALIZAR %s", /* chip_update */
+	"TV 0X%08X", /* chip_tv */
+	"TV DESCONOCIDA", /* chip_tv_unknown */
+	"JUEGOS", /* sec_games */
+	"%d JUEGOS", /* sec_found */
+	"APAGADO", /* leg_off */
+	"OTRA TV", /* leg_other_tv */
+	"120 HZ", /* leg_120 */
+	"PÁGINA %d / %d", /* page_label */
+	"ACTIVAR / DESACTIVAR", /* hint_enable */
+	"LÍMITE MENOS / MÁS", /* hint_cap */
+	"OBTENER AJUSTE", /* hint_preset */
+	"MOVER", /* hint_move */
+	"SALIR", /* hint_exit */
+	"AJUSTE", /* tag_preset */
+	"AJUSTE OK", /* tag_preset_ok */
+	"120HZ SÍ", /* st_120_on */
+	"120HZ NO", /* st_120_off */
+	"SIN TRUST", /* st_no_trust */
+	"ESTA TV", /* st_this_tv */
+	"OTRA TV", /* st_other_tv */
+	"SIN LÍMITE", /* cap_off */
+	"LÍMITE %d FPS", /* cap_fps */
+	"NO SE ENCUENTRAN JUEGOS", /* no_titles */
+	"ACTUALIZACIÓN DISPONIBLE", /* upd_available */
+	"ESTA VERSIÓN %s   ->   %s", /* upd_build */
+	"PLUGIN hz120.prx  +  APP .pkg", /* upd_files */
+	"ACTUALIZAR AHORA", /* upd_now */
+	"AHORA NO", /* upd_not_now */
+	"DEL REPO - SHA256 VERIFICADO ANTES DE INSTALAR", /* upd_source */
+	"CONTINUAR", /* upd_continue */
+	"NO SE PUEDEN LISTAR LOS JUEGOS", /* msg_cannot_list */
+	"LISTA LLENA: %d JUEGOS, %d FUERA", /* msg_list_full */
+	"PLUGIN %s INSTALADO DEL REPO", /* msg_plugin_installed */
+	"FALTA EL PLUGIN - SIN MANIFIESTO DEL REPO", /* msg_plugin_no_manifest */
+	"FALTA EL PLUGIN - FALLÓ LA DESCARGA", /* msg_plugin_dl_failed */
+	"FALTA EL PLUGIN - NO SE PUDO ESCRIBIR", /* msg_plugin_write_failed */
+	"%s SÍ - TV DESCONOCIDA, CUENTA DE 15 S", /* msg_on_tv_unknown */
+	"%s: 120 HZ %s, %s - GUARDADO", /* msg_saved */
+	"%s: %s - GUARDADO", /* msg_cap_saved */
+	"ERROR AL GUARDAR %s", /* msg_write_failed */
+	"SIN AJUSTE PARA %s", /* msg_no_preset */
+	"SIN CONEXIÓN - SIN AJUSTE PARA %s", /* msg_offline_no_preset */
+	"%s: AJUSTE SÍ - TV DESCONOCIDA, 15 S", /* msg_preset_tv_unknown */
+	"%s: AJUSTE 120 HZ %s, %s - GUARDADO", /* msg_preset_saved */
+	"APP %s EN /DATA/PKG - INSTALAR EN INSTALADOR DE PAQUETES", /* msg_app_staged */
+	"SÍ", /* word_on */
+	"NO", /* word_off */
+	"DESCARGANDO PLUGIN", /* dl_plugin */
+	"DESCARGANDO APP", /* dl_app */
+	"%s  %ld / %ld KB", /* dl_count */
+	"GUARDANDO APP EN /DATA/PKG", /* dl_saving */
+	"FALLO LA DESCARGA DEL PLUGIN - NADA CAMBIÓ", /* res_plugin_dl_failed */
+	"NO SE PUDO ESCRIBIR EL PLUGIN", /* res_plugin_write_failed */
+	"PLUGIN ACTUALIZADO - FALLO LA DESCARGA DE LA APP", /* res_app_dl_failed */
+	"PLUGIN ACTUALIZADO - NO SE ESCRIBE /DATA/PKG", /* res_app_write_failed */
+	"PLUGIN ACTUALIZADO - APP EN /DATA/PKG", /* res_done */
+	"CIERRA LA APP E INSTALA LA NUEVA APP\nAJUSTES > INSTALADOR DE PAQUETES", /* res_done_note */
+};
+
+static const char *const k_fr[STR_COUNT] = {
+	"120HZ UNLOCK", /* hdr_app */
+	"PLUGIN OK", /* chip_plugin_ok */
+	"PLUGIN ABSENT", /* chip_plugin_missing */
+	"PAS DE GOLDHEN", /* chip_no_goldhen */
+	"MISE À JOUR %s", /* chip_update */
+	"TV 0X%08X", /* chip_tv */
+	"TV INCONNUE", /* chip_tv_unknown */
+	"JEUX", /* sec_games */
+	"%d JEUX", /* sec_found */
+	"DÉSACTIVÉ", /* leg_off */
+	"AUTRE TV", /* leg_other_tv */
+	"120 HZ", /* leg_120 */
+	"PAGE %d / %d", /* page_label */
+	"ACTIVER / DÉSACTIVER", /* hint_enable */
+	"LIMITE MOINS / PLUS", /* hint_cap */
+	"OBTENIR PROFIL", /* hint_preset */
+	"DÉPLACER", /* hint_move */
+	"QUITTER", /* hint_exit */
+	"PROFIL", /* tag_preset */
+	"PROFIL OK", /* tag_preset_ok */
+	"120HZ ON", /* st_120_on */
+	"120HZ OFF", /* st_120_off */
+	"TRUST KO", /* st_no_trust */
+	"CETTE TV", /* st_this_tv */
+	"AUTRE TV", /* st_other_tv */
+	"SANS LIMITE", /* cap_off */
+	"LIMITE %d FPS", /* cap_fps */
+	"AUCUN JEU TROUVÉ", /* no_titles */
+	"MISE À JOUR DISPONIBLE", /* upd_available */
+	"CETTE VERSION %s   ->   %s", /* upd_build */
+	"PLUGIN hz120.prx  +  APP .pkg", /* upd_files */
+	"METTRE À JOUR", /* upd_now */
+	"PLUS TARD", /* upd_not_now */
+	"DEPUIS LE REPO - SHA256 VÉRIFIÉ AVANT INSTALLATION", /* upd_source */
+	"CONTINUER", /* upd_continue */
+	"IMPOSSIBLE DE LISTER LES JEUX", /* msg_cannot_list */
+	"LISTE PLEINE: %d JEUX, %d EXCLUS", /* msg_list_full */
+	"PLUGIN %s INSTALLÉ DEPUIS LE REPO", /* msg_plugin_installed */
+	"PLUGIN ABSENT - PAS DE MANIFESTE DANS LE REPO", /* msg_plugin_no_manifest */
+	"PLUGIN ABSENT - ÉCHEC DU TÉLÉCHARGEMENT", /* msg_plugin_dl_failed */
+	"PLUGIN ABSENT - ÉCRITURE IMPOSSIBLE", /* msg_plugin_write_failed */
+	"%s ON - TV INCONNUE, DÉCOMPTE DE 15 S", /* msg_on_tv_unknown */
+	"%s: 120 HZ %s, %s - ENREGISTRÉ", /* msg_saved */
+	"%s: %s - ENREGISTRÉ", /* msg_cap_saved */
+	"ÉCHEC D'ÉCRITURE POUR %s", /* msg_write_failed */
+	"PAS DE PROFIL POUR %s", /* msg_no_preset */
+	"HORS LIGNE - PAS DE PROFIL POUR %s", /* msg_offline_no_preset */
+	"%s: PROFIL ON - TV INCONNUE, 15 S", /* msg_preset_tv_unknown */
+	"%s: PROFIL 120 HZ %s, %s - ENREGISTRÉ", /* msg_preset_saved */
+	"APP %s DANS /DATA/PKG - INSTALLER PAR L'INSTALLEUR DE PAQUETS", /* msg_app_staged */
+	"ON", /* word_on */
+	"OFF", /* word_off */
+	"TÉLÉCHARGEMENT PLUGIN", /* dl_plugin */
+	"TÉLÉCHARGEMENT APP", /* dl_app */
+	"%s  %ld / %ld KB", /* dl_count */
+	"COPIE DE L'APP VERS /DATA/PKG", /* dl_saving */
+	"ÉCHEC DU TÉLÉCHARGEMENT PLUGIN - RIEN CHANGÉ", /* res_plugin_dl_failed */
+	"ÉCRITURE DU FICHIER PLUGIN IMPOSSIBLE", /* res_plugin_write_failed */
+	"PLUGIN MIS À JOUR - ÉCHEC DU TÉLÉCHARGEMENT APP", /* res_app_dl_failed */
+	"PLUGIN MIS À JOUR - ÉCRITURE /DATA/PKG IMPOSSIBLE", /* res_app_write_failed */
+	"PLUGIN MIS À JOUR - APP DANS /DATA/PKG", /* res_done */
+	"FERMEZ L'APP PUIS INSTALLEZ LA NOUVELLE APP\nPARAMÈTRES > INSTALLEUR DE PAQUETS", /* res_done_note */
+};
+
+static const char *const k_it[STR_COUNT] = {
+	"120HZ UNLOCK", /* hdr_app */
+	"PLUGIN OK", /* chip_plugin_ok */
+	"PLUGIN ASSENTE", /* chip_plugin_missing */
+	"NIENTE GOLDHEN", /* chip_no_goldhen */
+	"AGGIORNA %s", /* chip_update */
+	"TV 0X%08X", /* chip_tv */
+	"TV SCONOSCIUTO", /* chip_tv_unknown */
+	"GIOCHI", /* sec_games */
+	"%d GIOCHI", /* sec_found */
+	"SPENTO", /* leg_off */
+	"ALTRA TV", /* leg_other_tv */
+	"120 HZ", /* leg_120 */
+	"PAGINA %d / %d", /* page_label */
+	"ATTIVA / DISATTIVA", /* hint_enable */
+	"LIMITE MENO / PIÙ", /* hint_cap */
+	"PRENDI PROFILO", /* hint_preset */
+	"MUOVI", /* hint_move */
+	"ESCI", /* hint_exit */
+	"PROFILO", /* tag_preset */
+	"PROFILO OK", /* tag_preset_ok */
+	"120HZ SÌ", /* st_120_on */
+	"120HZ NO", /* st_120_off */
+	"NO TRUST", /* st_no_trust */
+	"QUESTA TV", /* st_this_tv */
+	"ALTRA TV", /* st_other_tv */
+	"SENZA LIMITE", /* cap_off */
+	"LIMITE %d FPS", /* cap_fps */
+	"NESSUN GIOCO TROVATO", /* no_titles */
+	"AGGIORNAMENTO DISPONIBILE", /* upd_available */
+	"QUESTA VERSIONE %s   ->   %s", /* upd_build */
+	"PLUGIN hz120.prx  +  APP .pkg", /* upd_files */
+	"AGGIORNA ORA", /* upd_now */
+	"NON ORA", /* upd_not_now */
+	"DAL REPO - SHA256 VERIFICATO PRIMA DI INSTALLARE", /* upd_source */
+	"CONTINUA", /* upd_continue */
+	"IMPOSSIBILE ELENCARE I GIOCHI", /* msg_cannot_list */
+	"LISTA PIENA: %d GIOCHI, %d ESCLUSI", /* msg_list_full */
+	"PLUGIN %s INSTALLATO DAL REPO", /* msg_plugin_installed */
+	"PLUGIN ASSENTE - NESSUN MANIFEST NEL REPO", /* msg_plugin_no_manifest */
+	"PLUGIN ASSENTE - DOWNLOAD FALLITO", /* msg_plugin_dl_failed */
+	"PLUGIN ASSENTE - SCRITTURA IMPOSSIBILE", /* msg_plugin_write_failed */
+	"%s SÌ - TV SCONOSCIUTO, 15 S DI ATTESA", /* msg_on_tv_unknown */
+	"%s: 120 HZ %s, %s - SALVATO", /* msg_saved */
+	"%s: %s - SALVATO", /* msg_cap_saved */
+	"SCRITTURA FALLITA PER %s", /* msg_write_failed */
+	"NESSUN PROFILO PER %s", /* msg_no_preset */
+	"OFFLINE - NESSUN PROFILO PER %s", /* msg_offline_no_preset */
+	"%s: PROFILO SÌ - TV SCONOSCIUTO, 15 S", /* msg_preset_tv_unknown */
+	"%s: PROFILO 120 HZ %s, %s - SALVATO", /* msg_preset_saved */
+	"APP %s IN /DATA/PKG - INSTALLA DALL'INSTALLER PACCHETTI", /* msg_app_staged */
+	"SÌ", /* word_on */
+	"NO", /* word_off */
+	"DOWNLOAD PLUGIN", /* dl_plugin */
+	"DOWNLOAD APP", /* dl_app */
+	"%s  %ld / %ld KB", /* dl_count */
+	"SALVO APP IN /DATA/PKG", /* dl_saving */
+	"DOWNLOAD PLUGIN FALLITO - NULLA È CAMBIATO", /* res_plugin_dl_failed */
+	"IMPOSSIBILE SCRIVERE IL FILE PLUGIN", /* res_plugin_write_failed */
+	"PLUGIN AGGIORNATO - DOWNLOAD APP FALLITO", /* res_app_dl_failed */
+	"PLUGIN AGGIORNATO - SCRITTURA /DATA/PKG", /* res_app_write_failed */
+	"PLUGIN AGGIORNATO - APP IN /DATA/PKG", /* res_done */
+	"CHIUDI L'APP E INSTALLA LA NUOVA APP\nIMPOSTAZIONI > INSTALLER PACCHETTI", /* res_done_note */
+};
+
+static const char *const k_nl[STR_COUNT] = {
+	"120HZ UNLOCK", /* hdr_app */
+	"PLUGIN OK", /* chip_plugin_ok */
+	"PLUGIN ONTBREEKT", /* chip_plugin_missing */
+	"GEEN GOLDHEN", /* chip_no_goldhen */
+	"UPDATE %s", /* chip_update */
+	"TV 0X%08X", /* chip_tv */
+	"TV ONBEKEND", /* chip_tv_unknown */
+	"GAMES", /* sec_games */
+	"%d GAMES", /* sec_found */
+	"UIT", /* leg_off */
+	"ANDERE TV", /* leg_other_tv */
+	"120 HZ", /* leg_120 */
+	"PAGINA %d / %d", /* page_label */
+	"AAN / UIT", /* hint_enable */
+	"LIMIET LAGER / HOGER", /* hint_cap */
+	"PROFIEL HALEN", /* hint_preset */
+	"VERPLAATSEN", /* hint_move */
+	"STOPPEN", /* hint_exit */
+	"PROFIEL", /* tag_preset */
+	"PROFIEL OK", /* tag_preset_ok */
+	"120 AAN", /* st_120_on */
+	"120 UIT", /* st_120_off */
+	"GEEN TRUST", /* st_no_trust */
+	"DEZE TV", /* st_this_tv */
+	"ANDERE TV", /* st_other_tv */
+	"GEEN LIMIET", /* cap_off */
+	"LIMIET %d FPS", /* cap_fps */
+	"GEEN GAMES GEVONDEN", /* no_titles */
+	"UPDATE BESCHIKBAAR", /* upd_available */
+	"DEZE VERSIE %s   ->   %s", /* upd_build */
+	"PLUGIN hz120.prx  +  APP .pkg", /* upd_files */
+	"NU UPDATEN", /* upd_now */
+	"LATER", /* upd_not_now */
+	"UIT DE REPO - SHA256 GECONTROLEERD VOOR INSTALLATIE", /* upd_source */
+	"DOORGAAN", /* upd_continue */
+	"KAN GAMES NIET OPLIJSTEN", /* msg_cannot_list */
+	"LIJST VOL: %d GAMES, %d WEGGELATEN", /* msg_list_full */
+	"PLUGIN %s GEÏNSTALLEERD UIT DE REPO", /* msg_plugin_installed */
+	"PLUGIN ONTBREEKT - GEEN MANIFEST IN DE REPO", /* msg_plugin_no_manifest */
+	"PLUGIN ONTBREEKT - DOWNLOAD MISLUKT", /* msg_plugin_dl_failed */
+	"PLUGIN ONTBREEKT - KAN BESTAND NIET SCHRIJVEN", /* msg_plugin_write_failed */
+	"%s AAN - TV ONBEKEND, 15 S AFTELLEN", /* msg_on_tv_unknown */
+	"%s: 120 HZ %s, %s - OPGESLAGEN", /* msg_saved */
+	"%s: %s - OPGESLAGEN", /* msg_cap_saved */
+	"SCHRIJVEN MISLUKT VOOR %s", /* msg_write_failed */
+	"GEEN PROFIEL VOOR %s", /* msg_no_preset */
+	"OFFLINE - GEEN PROFIEL VOOR %s", /* msg_offline_no_preset */
+	"%s: PROFIEL AAN - TV ONBEKEND, 15 S", /* msg_preset_tv_unknown */
+	"%s: PROFIEL 120 HZ %s, %s - OPGESLAGEN", /* msg_preset_saved */
+	"APP %s IN /DATA/PKG - INSTALLEER VIA PAKKET-INSTALLER", /* msg_app_staged */
+	"AAN", /* word_on */
+	"UIT", /* word_off */
+	"PLUGIN DOWNLOADEN", /* dl_plugin */
+	"APP DOWNLOADEN", /* dl_app */
+	"%s  %ld / %ld KB", /* dl_count */
+	"APP OPSLAAN NAAR /DATA/PKG", /* dl_saving */
+	"PLUGIN-DOWNLOAD MISLUKT - NIETS GEWIJZIGD", /* res_plugin_dl_failed */
+	"KAN HET PLUGIN-BESTAND NIET SCHRIJVEN", /* res_plugin_write_failed */
+	"PLUGIN BIJGEWERKT - APP-DOWNLOAD MISLUKT", /* res_app_dl_failed */
+	"PLUGIN BIJGEWERKT - KAN /DATA/PKG NIET SCHRIJVEN", /* res_app_write_failed */
+	"PLUGIN BIJGEWERKT - APP IN /DATA/PKG", /* res_done */
+	"SLUIT DE APP EN INSTALLEER DE NIEUWE APP\nINSTELLINGEN > PAKKET-INSTALLER", /* res_done_note */
+};
+
+static const char *const k_pt_br[STR_COUNT] = {
+	"120HZ UNLOCK", /* hdr_app */
+	"PLUGIN OK", /* chip_plugin_ok */
+	"PLUGIN AUSENTE", /* chip_plugin_missing */
+	"SEM GOLDHEN", /* chip_no_goldhen */
+	"ATUALIZAÇÃO %s", /* chip_update */
+	"TV 0X%08X", /* chip_tv */
+	"TV DESCONHECIDA", /* chip_tv_unknown */
+	"JOGOS", /* sec_games */
+	"%d JOGOS", /* sec_found */
+	"DESLIGADO", /* leg_off */
+	"OUTRA TV", /* leg_other_tv */
+	"120 HZ", /* leg_120 */
+	"PÁGINA %d / %d", /* page_label */
+	"ATIVAR / DESATIVAR", /* hint_enable */
+	"LIMITE MENOS / MAIS", /* hint_cap */
+	"OBTER AJUSTE", /* hint_preset */
+	"MOVER", /* hint_move */
+	"SAIR", /* hint_exit */
+	"AJUSTE", /* tag_preset */
+	"AJUSTE OK", /* tag_preset_ok */
+	"120HZ SIM", /* st_120_on */
+	"120HZ NÃO", /* st_120_off */
+	"SEM TRUST", /* st_no_trust */
+	"ESTA TV", /* st_this_tv */
+	"OUTRA TV", /* st_other_tv */
+	"SEM LIMITE", /* cap_off */
+	"LIMITE %d FPS", /* cap_fps */
+	"NENHUM JOGO ENCONTRADO", /* no_titles */
+	"ATUALIZAÇÃO DISPONÍVEL", /* upd_available */
+	"ESTA VERSÃO %s   ->   %s", /* upd_build */
+	"PLUGIN hz120.prx  +  APP .pkg", /* upd_files */
+	"ATUALIZAR AGORA", /* upd_now */
+	"AGORA NÃO", /* upd_not_now */
+	"DO REPO - SHA256 VERIFICADO ANTES DE INSTALAR", /* upd_source */
+	"CONTINUAR", /* upd_continue */
+	"NÃO FOI POSSÍVEL LISTAR OS JOGOS", /* msg_cannot_list */
+	"LISTA CHEIA: %d JOGOS, %d DE FORA", /* msg_list_full */
+	"PLUGIN %s INSTALADO DO REPO", /* msg_plugin_installed */
+	"PLUGIN AUSENTE - SEM MANIFESTO DO REPO", /* msg_plugin_no_manifest */
+	"PLUGIN AUSENTE - FALHA NO DOWNLOAD", /* msg_plugin_dl_failed */
+	"PLUGIN AUSENTE - NÃO FOI POSSÍVEL GRAVAR", /* msg_plugin_write_failed */
+	"%s SIM - TV DESCONHECIDA, 15 S DE CONTAGEM", /* msg_on_tv_unknown */
+	"%s: 120 HZ %s, %s - SALVO", /* msg_saved */
+	"%s: %s - SALVO", /* msg_cap_saved */
+	"FALHA AO GRAVAR %s", /* msg_write_failed */
+	"SEM AJUSTE PARA %s", /* msg_no_preset */
+	"OFFLINE - SEM AJUSTE PARA %s", /* msg_offline_no_preset */
+	"%s: AJUSTE SIM - TV DESCONHECIDA, 15 S", /* msg_preset_tv_unknown */
+	"%s: AJUSTE 120 HZ %s, %s - SALVO", /* msg_preset_saved */
+	"APP %s EM /DATA/PKG - INSTALE NO INSTALADOR DE PACOTES", /* msg_app_staged */
+	"SIM", /* word_on */
+	"NÃO", /* word_off */
+	"BAIXANDO PLUGIN", /* dl_plugin */
+	"BAIXANDO APP", /* dl_app */
+	"%s  %ld / %ld KB", /* dl_count */
+	"SALVANDO APP EM /DATA/PKG", /* dl_saving */
+	"FALHA NO DOWNLOAD DO PLUGIN - NADA MUDOU", /* res_plugin_dl_failed */
+	"NÃO FOI POSSÍVEL GRAVAR O PLUGIN", /* res_plugin_write_failed */
+	"PLUGIN ATUALIZADO - FALHA NO DOWNLOAD DO APP", /* res_app_dl_failed */
+	"PLUGIN ATUALIZADO - SEM GRAVAR EM /DATA/PKG", /* res_app_write_failed */
+	"PLUGIN ATUALIZADO - APP EM /DATA/PKG", /* res_done */
+	"FECHE O APP E INSTALE O NOVO APP\nCONFIGURAÇÕES > INSTALADOR DE PACOTES", /* res_done_note */
+};
+
+static const char *const k_pt_pt[STR_COUNT] = {
+	"120HZ UNLOCK", /* hdr_app */
+	"PLUGIN OK", /* chip_plugin_ok */
+	"PLUGIN EM FALTA", /* chip_plugin_missing */
+	"SEM GOLDHEN", /* chip_no_goldhen */
+	"ATUALIZAÇÃO %s", /* chip_update */
+	"TV 0X%08X", /* chip_tv */
+	"TV DESCONHECIDA", /* chip_tv_unknown */
+	"JOGOS", /* sec_games */
+	"%d JOGOS", /* sec_found */
+	"DESLIGADO", /* leg_off */
+	"OUTRA TV", /* leg_other_tv */
+	"120 HZ", /* leg_120 */
+	"PÁGINA %d / %d", /* page_label */
+	"ATIVAR / DESATIVAR", /* hint_enable */
+	"LIMITE MENOS / MAIS", /* hint_cap */
+	"OBTER AJUSTE", /* hint_preset */
+	"MOVER", /* hint_move */
+	"SAIR", /* hint_exit */
+	"AJUSTE", /* tag_preset */
+	"AJUSTE OK", /* tag_preset_ok */
+	"120HZ SIM", /* st_120_on */
+	"120HZ NÃO", /* st_120_off */
+	"SEM TRUST", /* st_no_trust */
+	"ESTA TV", /* st_this_tv */
+	"OUTRA TV", /* st_other_tv */
+	"SEM LIMITE", /* cap_off */
+	"LIMITE %d FPS", /* cap_fps */
+	"NENHUM JOGO ENCONTRADO", /* no_titles */
+	"ATUALIZAÇÃO DISPONÍVEL", /* upd_available */
+	"ESTA VERSÃO %s   ->   %s", /* upd_build */
+	"PLUGIN hz120.prx  +  APP .pkg", /* upd_files */
+	"ATUALIZAR AGORA", /* upd_now */
+	"AGORA NÃO", /* upd_not_now */
+	"DO REPO - SHA256 VERIFICADO ANTES DE INSTALAR", /* upd_source */
+	"CONTINUAR", /* upd_continue */
+	"NÃO FOI POSSÍVEL LISTAR OS JOGOS", /* msg_cannot_list */
+	"LISTA CHEIA: %d JOGOS, %d DE FORA", /* msg_list_full */
+	"PLUGIN %s INSTALADO DO REPO", /* msg_plugin_installed */
+	"PLUGIN EM FALTA - SEM MANIFESTO DO REPO", /* msg_plugin_no_manifest */
+	"PLUGIN EM FALTA - DESCARREGAMENTO FALHOU", /* msg_plugin_dl_failed */
+	"PLUGIN EM FALTA - NÃO FOI POSSÍVEL GRAVAR", /* msg_plugin_write_failed */
+	"%s SIM - TV DESCONHECIDA, 15 S DE CONTAGEM", /* msg_on_tv_unknown */
+	"%s: 120 HZ %s, %s - GRAVADO", /* msg_saved */
+	"%s: %s - GRAVADO", /* msg_cap_saved */
+	"FALHA AO GRAVAR %s", /* msg_write_failed */
+	"SEM AJUSTE PARA %s", /* msg_no_preset */
+	"OFFLINE - SEM AJUSTE PARA %s", /* msg_offline_no_preset */
+	"%s: AJUSTE SIM - TV DESCONHECIDA, 15 S", /* msg_preset_tv_unknown */
+	"%s: AJUSTE 120 HZ %s, %s - GRAVADO", /* msg_preset_saved */
+	"APP %s EM /DATA/PKG - INSTALE NO INSTALADOR DE PACOTES", /* msg_app_staged */
+	"SIM", /* word_on */
+	"NÃO", /* word_off */
+	"A DESCARREGAR PLUGIN", /* dl_plugin */
+	"A DESCARREGAR APP", /* dl_app */
+	"%s  %ld / %ld KB", /* dl_count */
+	"A GUARDAR APP EM /DATA/PKG", /* dl_saving */
+	"DESCARREGAR O PLUGIN FALHOU - NADA MUDOU", /* res_plugin_dl_failed */
+	"NÃO FOI POSSÍVEL GRAVAR O PLUGIN", /* res_plugin_write_failed */
+	"PLUGIN ATUALIZADO - DESCARREGAR A APP FALHOU", /* res_app_dl_failed */
+	"PLUGIN ATUALIZADO - SEM GRAVAR EM /DATA/PKG", /* res_app_write_failed */
+	"PLUGIN ATUALIZADO - APP EM /DATA/PKG", /* res_done */
+	"FECHE A APP E INSTALE A NOVA APP\nDEFINIÇÕES > INSTALADOR DE PACOTES", /* res_done_note */
+};
+
 static const char *const *const k_tab[] = {
 	k_en, /* en */
+	k_de, /* de */
+	k_es, /* es */
+	k_fr, /* fr */
+	k_it, /* it */
+	k_nl, /* nl */
+	k_pt_br, /* pt-BR */
+	k_pt_pt, /* pt-PT */
 };
 
 const char *const lang_tags[] = {
 	"en",
+	"de",
+	"es",
+	"fr",
+	"it",
+	"nl",
+	"pt-BR",
+	"pt-PT",
 };
-const int lang_count = 1;
+const int lang_count = 8;
 
 const char *lang_raw(int lang, int id)
 {

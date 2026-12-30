@@ -1,0 +1,82 @@
+# Dutch. Keys are en.txt's (the master; its header says how a file is read and
+# what tools/mklang.py checks in it). Characters: ASCII and Latin-1 only.
+
+# kop
+hdr_app = 120HZ UNLOCK
+chip_plugin_ok = PLUGIN OK
+chip_plugin_missing = PLUGIN ONTBREEKT
+chip_no_goldhen = GEEN GOLDHEN
+chip_update = UPDATE %s
+chip_tv = TV 0X%08X
+chip_tv_unknown = TV ONBEKEND
+
+# sectie
+sec_games = GAMES
+sec_found = %d GAMES
+leg_off = UIT
+leg_other_tv = ANDERE TV
+leg_120 = 120 HZ
+
+# berichtregel
+page_label = PAGINA %d / %d
+
+# voettekst
+hint_enable = AAN / UIT
+hint_cap = LIMIET LAGER / HOGER
+hint_preset = PROFIEL HALEN
+hint_move = VERPLAATSEN
+hint_exit = STOPPEN
+
+# kaart
+tag_preset = PROFIEL
+tag_preset_ok = PROFIEL OK
+st_120_on = 120 AAN
+st_120_off = 120 UIT
+st_no_trust = GEEN TRUST
+st_this_tv = DEZE TV
+st_other_tv = ANDERE TV
+cap_off = GEEN LIMIET
+cap_fps = LIMIET %d FPS
+
+# geen games
+no_titles = GEEN GAMES GEVONDEN
+
+# update
+upd_available = UPDATE BESCHIKBAAR
+upd_build = DEZE VERSIE %s   ->   %s
+upd_files = PLUGIN hz120.prx  +  APP .pkg
+upd_now = NU UPDATEN
+upd_not_now = LATER
+upd_source = UIT DE REPO - SHA256 GECONTROLEERD VOOR INSTALLATIE
+upd_continue = DOORGAAN
+
+# meldingen
+msg_cannot_list = KAN GAMES NIET OPLIJSTEN
+msg_list_full = LIJST VOL: %d GAMES, %d WEGGELATEN
+msg_plugin_installed = PLUGIN %s GEÏNSTALLEERD UIT DE REPO
+msg_plugin_no_manifest = PLUGIN ONTBREEKT - GEEN MANIFEST IN DE REPO
+msg_plugin_dl_failed = PLUGIN ONTBREEKT - DOWNLOAD MISLUKT
+msg_plugin_write_failed = PLUGIN ONTBREEKT - KAN BESTAND NIET SCHRIJVEN
+msg_on_tv_unknown = %s AAN - TV ONBEKEND, 15 S AFTELLEN
+msg_saved = %s: 120 HZ %s, %s - OPGESLAGEN
+msg_cap_saved = %s: %s - OPGESLAGEN
+msg_write_failed = SCHRIJVEN MISLUKT VOOR %s
+msg_no_preset = GEEN PROFIEL VOOR %s
+msg_offline_no_preset = OFFLINE - GEEN PROFIEL VOOR %s
+msg_preset_tv_unknown = %s: PROFIEL AAN - TV ONBEKEND, 15 S
+msg_preset_saved = %s: PROFIEL 120 HZ %s, %s - OPGESLAGEN
+msg_app_staged = APP %s IN /DATA/PKG - INSTALLEER VIA PAKKET-INSTALLER
+word_on = AAN
+word_off = UIT
+
+# download en resultaat
+dl_plugin = PLUGIN DOWNLOADEN
+dl_app = APP DOWNLOADEN
+dl_count = %s  %ld / %ld KB
+dl_saving = APP OPSLAAN NAAR /DATA/PKG
+res_plugin_dl_failed = PLUGIN-DOWNLOAD MISLUKT - NIETS GEWIJZIGD
+res_plugin_write_failed = KAN HET PLUGIN-BESTAND NIET SCHRIJVEN
+res_app_dl_failed = PLUGIN BIJGEWERKT - APP-DOWNLOAD MISLUKT
+res_app_write_failed = PLUGIN BIJGEWERKT - KAN /DATA/PKG NIET SCHRIJVEN
+res_done = PLUGIN BIJGEWERKT - APP IN /DATA/PKG
+res_done_note = SLUIT DE APP EN INSTALLEER DE NIEUWE APP\nINSTELLINGEN > PAKKET-INSTALLER

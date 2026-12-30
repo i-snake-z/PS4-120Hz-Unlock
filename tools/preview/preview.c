@@ -318,7 +318,7 @@ int preview_main(void)
 	mark_preset(g_list, N_TITLES, "TEST00002", 2);
 	mark_preset(g_list, N_TITLES, "TEST00016", 1);
 
-	snprintf(msg, sizeof(msg), "%s: CAP 60 FPS - SAVED", g_list[0].tid);
+	snprintf(msg, sizeof(msg), tr(STR_MSG_CAP_SAVED), g_list[0].tid, ui_cap_label(60));
 	ui_draw((uint8_t *)g_fb, g_list, N_TITLES, 0, &env, msg);
 	write_ppm("logs/preview1.ppm");
 
@@ -328,7 +328,6 @@ int preview_main(void)
 	env.has_edid = 0;
 	env.prx = 0;
 	env.goldhen = 0;
-	snprintf(msg, sizeof(msg), "NO TITLES FOUND");
 	ui_draw((uint8_t *)g_fb, g_list, 0, 0, &env, "");
 	write_ppm("logs/preview3.ppm");
 
@@ -338,22 +337,22 @@ int preview_main(void)
 	env.prx = 1;
 	env.goldhen = 0x11000000u;
 	make_full();
-	snprintf(msg, sizeof(msg), "LIST FULL: %d TITLES, 100 LEFT OUT", STORE_MAX_TITLES);
+	snprintf(msg, sizeof(msg), tr(STR_MSG_LIST_FULL), STORE_MAX_TITLES, 100);
 	ui_draw((uint8_t *)g_fb, g_full, STORE_MAX_TITLES, STORE_MAX_TITLES - 1, &env, msg);
 	write_ppm("logs/preview4.ppm");
 
 	/* the update prompt (main.c's startup check): the offer, the progress
 	 * panel of a download, and the result panel (outcome, what to do next,
-	 * X continue / O exit), with the header's yellow UPDATE chip on all three */
+	 * X continue / O exit), with the header's yellow UPDATE chip on all three.
+	 * Every word of them comes from the table, so --lang draws them all. */
 	snprintf(env.upd, sizeof(env.upd), UPD_VER);
 	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_OFFER, 0, "", NULL);
 	write_ppm("logs/preview5.ppm");
-	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_BUSY, 37,
-	               "DOWNLOADING APP  4096 / 6464 KB", NULL);
+	snprintf(msg, sizeof(msg), tr(STR_DL_COUNT), tr(STR_DL_APP), 4096L, 6464L);
+	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_BUSY, 37, msg, NULL);
 	write_ppm("logs/preview6.ppm");
 	ui_draw_update((uint8_t *)g_fb, &env, UPD_VER, UI_UPD_RESULT, 0,
-	               "PLUGIN UPDATED - APP IN /DATA/PKG",
-	               "CLOSE THE APP, THEN INSTALL THE NEW APP\nSETTINGS > PACKAGE INSTALLER");
+	               tr(STR_RES_DONE), tr(STR_RES_DONE_NOTE));
 	write_ppm("logs/preview7.ppm");
 	env.upd[0] = 0;
 

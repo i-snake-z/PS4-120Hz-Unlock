@@ -1,0 +1,83 @@
+# Portuguese (Portugal). Keys are en.txt's (the master; its header says how a
+# file is read and what tools/mklang.py checks in it). Characters: ASCII and
+# Latin-1 only.
+
+# cabecalho
+hdr_app = 120HZ UNLOCK
+chip_plugin_ok = PLUGIN OK
+chip_plugin_missing = PLUGIN EM FALTA
+chip_no_goldhen = SEM GOLDHEN
+chip_update = ATUALIZAÇÃO %s
+chip_tv = TV 0X%08X
+chip_tv_unknown = TV DESCONHECIDA
+
+# seccao
+sec_games = JOGOS
+sec_found = %d JOGOS
+leg_off = DESLIGADO
+leg_other_tv = OUTRA TV
+leg_120 = 120 HZ
+
+# linha de mensagem
+page_label = PÁGINA %d / %d
+
+# rodape
+hint_enable = ATIVAR / DESATIVAR
+hint_cap = LIMITE MENOS / MAIS
+hint_preset = OBTER AJUSTE
+hint_move = MOVER
+hint_exit = SAIR
+
+# cartao
+tag_preset = AJUSTE
+tag_preset_ok = AJUSTE OK
+st_120_on = 120HZ SIM
+st_120_off = 120HZ NÃO
+st_no_trust = SEM TRUST
+st_this_tv = ESTA TV
+st_other_tv = OUTRA TV
+cap_off = SEM LIMITE
+cap_fps = LIMITE %d FPS
+
+# grelha vazia
+no_titles = NENHUM JOGO ENCONTRADO
+
+# actualizacao
+upd_available = ATUALIZAÇÃO DISPONÍVEL
+upd_build = ESTA VERSÃO %s   ->   %s
+upd_files = PLUGIN hz120.prx  +  APP .pkg
+upd_now = ATUALIZAR AGORA
+upd_not_now = AGORA NÃO
+upd_source = DO REPO - SHA256 VERIFICADO ANTES DE INSTALAR
+upd_continue = CONTINUAR
+
+# mensagens
+msg_cannot_list = NÃO FOI POSSÍVEL LISTAR OS JOGOS
+msg_list_full = LISTA CHEIA: %d JOGOS, %d DE FORA
+msg_plugin_installed = PLUGIN %s INSTALADO DO REPO
+msg_plugin_no_manifest = PLUGIN EM FALTA - SEM MANIFESTO DO REPO
+msg_plugin_dl_failed = PLUGIN EM FALTA - DESCARREGAMENTO FALHOU
+msg_plugin_write_failed = PLUGIN EM FALTA - NÃO FOI POSSÍVEL GRAVAR
+msg_on_tv_unknown = %s SIM - TV DESCONHECIDA, 15 S DE CONTAGEM
+msg_saved = %s: 120 HZ %s, %s - GRAVADO
+msg_cap_saved = %s: %s - GRAVADO
+msg_write_failed = FALHA AO GRAVAR %s
+msg_no_preset = SEM AJUSTE PARA %s
+msg_offline_no_preset = OFFLINE - SEM AJUSTE PARA %s
+msg_preset_tv_unknown = %s: AJUSTE SIM - TV DESCONHECIDA, 15 S
+msg_preset_saved = %s: AJUSTE 120 HZ %s, %s - GRAVADO
+msg_app_staged = APP %s EM /DATA/PKG - INSTALE NO INSTALADOR DE PACOTES
+word_on = SIM
+word_off = NÃO
+
+# descarregamento e resultado
+dl_plugin = A DESCARREGAR PLUGIN
+dl_app = A DESCARREGAR APP
+dl_count = %s  %ld / %ld KB
+dl_saving = A GUARDAR APP EM /DATA/PKG
+res_plugin_dl_failed = DESCARREGAR O PLUGIN FALHOU - NADA MUDOU
+res_plugin_write_failed = NÃO FOI POSSÍVEL GRAVAR O PLUGIN
+res_app_dl_failed = PLUGIN ATUALIZADO - DESCARREGAR A APP FALHOU
+res_app_write_failed = PLUGIN ATUALIZADO - SEM GRAVAR EM /DATA/PKG
+res_done = PLUGIN ATUALIZADO - APP EM /DATA/PKG
+res_done_note = FECHE A APP E INSTALE A NOVA APP\nDEFINIÇÕES > INSTALADOR DE PACOTES

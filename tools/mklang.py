@@ -350,19 +350,19 @@ def emit(langs, master):
     w('')
     w('#include "lang.h"')
     w('')
-    for tag, strings in langs:
+    for tag, strings, _lines in langs:
         w('static const char *const %s[STR_COUNT] = {' % cname(tag))
         for k in keys:
             w('\t%s, /* %s */' % (cstr(strings[k]) if k in strings else 'NULL', k))
         w('};')
         w('')
     w('static const char *const *const k_tab[] = {')
-    for tag, _ in langs:
+    for tag, *_ in langs:
         w('\t%s, /* %s */' % (cname(tag), tag))
     w('};')
     w('')
     w('const char *const lang_tags[] = {')
-    for tag, _ in langs:
+    for tag, *_ in langs:
         w('\t"%s",' % tag)
     w('};')
     w('const int lang_count = %d;' % len(langs))
@@ -384,7 +384,7 @@ def main():
     args = ap.parse_args()
 
     master, master_lines = read_lang(LANGDIR / (MASTER + '.txt'))
-    langs = [(MASTER, master)]
+    langs = [(MASTER, master, master_lines)]
     for p in sorted(LANGDIR.glob('*.txt'), key=lambda p: p.stem.lower()):
         if p.stem != MASTER:
             tab, lines = read_lang(p)
@@ -408,7 +408,7 @@ def main():
         return 1
 
     ids, tab = emit(langs, master)
-    print('languages: %s' % ', '.join(t for t, _ in langs))
+    print('languages: %s' % ', '.join(t for t, *_ in langs))
     print('%d strings x %d languages' % (len(master), len(langs)))
     if args.check:
         for path, want in ((IDS_H, ids), (TAB_C, tab)):
