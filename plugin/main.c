@@ -1387,12 +1387,11 @@ static int32_t watch_submitflip(int32_t handle, int32_t buffer, int32_t flip_mod
  * console), and that is why the HDR switch did nothing. Passed straight through
  * (the 1.0.6 probe) it does switch HDR - but the "any" resolution and refresh
  * are filled in by the console with its own system mode: with the console set
- * to 4K that is 2160p60, so the monitor went black, and the 120 Hz re-ask that
- * followed took its depth from the 2160p mode (24, no deep colour) and lost the
- * HDR again. Hence the mode is filled in here (see guard_vout_config) and the
- * colour space applied at 1080p120 in one call. ModeSetAny_ carries no colour
- * space and is passed through, with the display put back on 120 Hz if the call
- * left it.
+ * to 4K that is 2160p60, and 2160p60 with the HDR colour space is a mode this
+ * project's monitor cannot lock at all, so the picture died. Hence the request
+ * is rewritten here so that the console cannot pick 2160p (see
+ * guard_vout_config); ModeSetAny_ carries no colour space and is passed through,
+ * with the display put back on 120 Hz if the call left it.
  */
 typedef int64_t (*vo_generic_fn)(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                                  uint64_t a6);
@@ -1486,6 +1485,45 @@ static void reassert_120(const char *why, uint8_t depth_hint)
 		     (unsigned long long)back.resolution, (unsigned)back.depth);
 }
 
+/* 1 = the console honoured a fully specified mode handed to
+ * ConfigureOutputMode_ earlier in this run, -1 = it did not, 0 = not tried.
+ * Only ever used to decide whether an HDR request on a 4K shell may be made
+ * that way: an ignored mode there means 2160p60 HDR, the black screen. */
+static int g_cfg_complete;
+
+/*
+ * The console's own system mode - the one it fills an "any" resolution and
+ * refresh with - is the mode that was on screen before the switch to 120 Hz.
+ * A shell set to 4K is that: system_mode_is_4k() is what makes an HDR request
+ * land on 2160p60 unless the request is rewritten below.
+ */
+static int system_mode_is_4k(void)
+{
+	return g_have_saved && g_saved.resolution != (uint64_t)AVS_RES_1080P;
+}
+
+/*
+ * One rewrite of a title's ConfigureOutputMode_ request: `m` is written over the
+ * title's mode, the call is made with the title's own six arguments, and the
+ * title's bytes are put back (it is the title's stack). The answer is logged
+ * with the mode that was really sent.
+ */
+static int64_t cfg_try(vo_generic_fn orig, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4,
+                       uint64_t a5, uint64_t a6, const AvsMode *save, const AvsMode *m,
+                       const char *what)
+{
+	int64_t r;
+
+	memcpy((void *)a3, m, sizeof(*m));
+	r = orig(a1, a2, a3, a4, a5, a6);
+	memcpy((void *)a3, save, sizeof(*save));
+	hlog("game: ConfigureOutputMode_ %s: res=%llu refresh=%llu enc=%u range=%u colorimetry=%u depth=%u -> rc=0x%x",
+	     what, (unsigned long long)m->resolution, (unsigned long long)m->refresh_rate,
+	     (unsigned)m->encoding, (unsigned)m->range, (unsigned)m->colorimetry,
+	     (unsigned)m->depth, (unsigned)r);
+	return r;
+}
+
 /*
  * sceVideoOutConfigureOutputMode_(handle, reserved, const Mode *mode, options,
  * size_mode, size_options) - the mode is the third argument on the stack
@@ -1495,26 +1533,45 @@ static void reassert_120(const char *why, uint8_t depth_hint)
  * The mode a title passes says "any" (0xff) for resolution and refresh and
  * carries the colour space it wants: 12 = BT.2020 PQ for HDR, 0xff = no HDR.
  * Handed to the console as it is, the "any" fields come back as the console's
- * own system mode - 2160p60 on a console set to 4K - and with 120 Hz held that
- * is the failure the console log shows twice over: the display jumped to
- * 2160p60 (monitor black) and the 120 Hz re-ask rebuilt its depth from that
- * 2160p mode (24) so the HDR was gone.
+ * own system mode - 2160p60 on a console set to 4K.
  *
- * So while 120 Hz is held the request is filled in and made on the title's
- * behalf: resolution 11 (1080p), refresh 13 (120 Hz), and for an HDR ask the
- * depth the console itself uses at 1080p (36 = 12 bpc deep colour). One mode
- * change, the title's colour space at 1080p120. If the console refuses the
- * filled-in request the title's own call is made unchanged (then the display is
- * put back on 120 Hz afterwards, as before). The title's struct is copied back
- * before returning: it is the title's own stack.
+ * Measured on CUSA03041, console set to 4K, FW 11.00 (probe 3): the firmware
+ * does not let the caller choose the mode here. res=11 with refresh=13 in the
+ * struct is answered 0x80290016 = ORBIS_VIDEO_OUT_ERROR_UNSUPPORTED_OUTPUT_MODE,
+ * both with depth=36 and with the title's own depth "any" - so the resolution
+ * and refresh of this call are the system mode, always, and the call is a
+ * colour-space switch made on top of it.
+ *
+ * What remains is the resolution field on its own: res=11 with the refresh left
+ * "any" has not been answered no. On a 1080p shell it changes nothing (the
+ * system mode is 1080p60 already); on a 4K shell it is what keeps the switch at
+ * 1080p instead of 2160p - and 2160p60 with the HDR colour space is a mode this
+ * project's monitor cannot lock at all (EDID: TMDS tops out at 300 MHz), which
+ * is what killed the picture. The HDR itself survived the 1080p step: the
+ * re-ask that follows asks for 1080p120 at depth 36 and the console takes it.
+ *
+ * Three attempts, the first one the console accepts wins:
+ *   1. the complete 1080p120 mode (encoding, range, depth and colour space all
+ *      filled in as well): if the firmware ever takes a fully specified mode,
+ *      this is the clean answer - one switch, no 2160p detour, no 60 Hz step.
+ *      Waived for an HDR ask on a 4K shell unless an earlier call in this run
+ *      proved the console honours it (g_cfg_complete): accepted-but-ignored
+ *      would mean 2160p60 HDR, the state that cannot be recovered from.
+ *   2. res=11 only, everything else the title's: this is the 1080p shell's own
+ *      result - the console applies the colour space at 1080p60, and the
+ *      120 Hz re-ask below puts 1080p120 on top of it.
+ *   3. nothing accepted: on a 1080p shell the title's own call (what 1.0.6 did
+ *      and what works there); on a 4K shell the request is declined - answered
+ *      0 with the display untouched, because the title's own call would send it
+ *      to 2160p60 HDR, and a 1080p120 picture without HDR beats no picture.
  */
 static int64_t guard_vout_config(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                                  uint64_t a6)
 {
 	vo_generic_fn orig = (vo_generic_fn)g_fn_vout_config;
 	int64_t       r;
-	AvsMode       save, m;
-	int           fill;
+	AvsMode       save, m, cur, back;
+	int           fill, hdr, have_cur, done = 0, stack_ok;
 	uint8_t       hint = 0;
 
 	hlog("game: sceVideoOutConfigureOutputMode_(0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx) switched=%d",
@@ -1523,13 +1580,12 @@ static int64_t guard_vout_config(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 	decode_mode("game: ConfigureOutputMode_ mode", a3);
 	dump_stack_qwords("game: cfg arg3 stack", a3);
 
+	stack_ok = a3 >= 0x7e0000000ULL && a3 + 32ULL <= 0x800000000ULL && (a3 & 3u) == 0;
 	/* the colour space the title asked for: kept for the 120 Hz re-ask below */
-	if (a3 >= 0x7e0000000ULL && a3 + 32ULL <= 0x800000000ULL && (a3 & 3u) == 0 &&
-	    ((const AvsMode *)a3)->colorimetry == AVS_COLOR_BT2020PQ)
+	if (stack_ok && ((const AvsMode *)a3)->colorimetry == AVS_COLOR_BT2020PQ)
 		hint = AVS_DEPTH_HDR;
 
-	fill = g_switched && a3 >= 0x7e0000000ULL && a3 + 32ULL <= 0x800000000ULL && (a3 & 3u) == 0 &&
-	       *(const uint32_t *)a3 == (uint32_t)sizeof(AvsMode);
+	fill = g_switched && stack_ok && *(const uint32_t *)a3 == (uint32_t)sizeof(AvsMode);
 	if (fill) {
 		memcpy(&save, (const void *)a3, sizeof(save));
 		if (save.resolution == (uint64_t)AVS_RES_1080P &&
@@ -1542,33 +1598,65 @@ static int64_t guard_vout_config(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 		r = orig(a1, a2, a3, a4, a5, a6);
 		hlog("game: ConfigureOutputMode_ rc=0x%x - the title's own call was applied", (unsigned)r);
 	} else {
-		m = save;
-		m.resolution = (uint64_t)AVS_RES_1080P;
-		m.refresh_rate = AVS_HZ_120_CODE;
-		if (m.colorimetry == AVS_COLOR_BT2020PQ && (m.depth == 0u || m.depth == 0xffu))
-			m.depth = AVS_DEPTH_HDR;
-		memcpy((void *)a3, &m, sizeof(m));
-		hlog("game: the call is filled in: res=%llu->11 refresh=%llu->13 depth=%u->%u colorimetry=%u kept",
-		     (unsigned long long)save.resolution, (unsigned long long)save.refresh_rate,
-		     (unsigned)save.depth, (unsigned)m.depth, (unsigned)m.colorimetry);
-		r = orig(a1, a2, a3, a4, a5, a6);
-		if (r != 0 && m.depth != save.depth) {
-			m.depth = save.depth;
-			memcpy((void *)a3, &m, sizeof(m));
-			hlog("game: depth=%u was refused (rc=0x%08x) - retried with the title's own depth=%u",
-			     (unsigned)AVS_DEPTH_HDR, (unsigned)r, (unsigned)m.depth);
-			r = orig(a1, a2, a3, a4, a5, a6);
+		hdr = (save.colorimetry == AVS_COLOR_BT2020PQ);
+		have_cur = (read_cur(&cur) == 0);
+
+		/* 1. the complete 1080p120 mode: encoding, range and depth filled in
+		 *    as well as the resolution and refresh. Not for an HDR ask on a
+		 *    4K shell until an earlier call in this run proved the console
+		 *    honours the mode it is asked for (see the block above). */
+		if (!hdr || !system_mode_is_4k() || g_cfg_complete > 0) {
+			m = save;
+			m.encoding = have_cur ? cur.encoding : 1u;
+			m.range = have_cur ? cur.range : 1u;
+			if (m.colorimetry == AVS_COLOR_ANY)
+				m.colorimetry = have_cur ? cur.colorimetry : 1u;
+			m.depth = hdr ? AVS_DEPTH_HDR : AVS_DEPTH_SDR;
+			m.resolution = (uint64_t)AVS_RES_1080P;
+			m.refresh_rate = AVS_HZ_120_CODE;
+			m.reserved[0] = 0u;
+			r = cfg_try(orig, a1, a2, a3, a4, a5, a6, &save, &m, "complete 1080p120 mode");
+			if (r == 0) {
+				done = 1;
+				memset(&back, 0, sizeof(back));
+				g_cfg_complete = (read_cur(&back) == 0 &&
+				                  back.resolution == (uint64_t)AVS_RES_1080P &&
+				                  back.refresh_rate == AVS_HZ_120_CODE) ? 1 : -1;
+				hlog("game: the complete mode was taken - readback refresh=%llu res=%llu depth=%u (%s)",
+				     (unsigned long long)back.refresh_rate, (unsigned long long)back.resolution,
+				     (unsigned)back.depth,
+				     g_cfg_complete > 0 ? "1080p120 kept, no detour"
+				                        : "the console used its own system mode instead");
+			} else {
+				g_cfg_complete = -1;
+			}
 		}
-		memcpy((void *)a3, &save, sizeof(save));   /* the title's own stack, left as it was */
-		if (r == 0)
-			hlog("game: ConfigureOutputMode_ rc=0 - colorimetry=%u applied at res=11 refresh=13 depth=%u",
-			     (unsigned)m.colorimetry, (unsigned)m.depth);
-		else {
-			hlog("game: the filled-in request rc=0x%x - passing the title's own call through",
-			     (unsigned)r);
-			r = orig(a1, a2, a3, a4, a5, a6);
-			hlog("game: ConfigureOutputMode_ rc=0x%x - the title's own call was applied",
-			     (unsigned)r);
+
+		/* 2. the resolution alone: the console keeps its own refresh (60 Hz)
+		 *    and applies the title's colour space at 1080p. That is what a
+		 *    1080p shell does by itself, and the re-ask below puts 1080p120
+		 *    back on top of it. */
+		if (!done) {
+			m = save;
+			m.resolution = (uint64_t)AVS_RES_1080P;
+			r = cfg_try(orig, a1, a2, a3, a4, a5, a6, &save, &m,
+			            "res=11, refresh left to the console");
+			if (r == 0)
+				done = 1;
+		}
+
+		/* 3. nothing accepted */
+		if (!done) {
+			if (system_mode_is_4k()) {
+				hlog("game: neither 1080p form was taken - answered 0 and left the display on 1080p120 (the title's own call would go to 2160p60%s)",
+				     hdr ? " HDR, which this display cannot lock" : "");
+				r = 0;
+				hint = 0u;
+			} else {
+				r = orig(a1, a2, a3, a4, a5, a6);
+				hlog("game: ConfigureOutputMode_ rc=0x%x - the title's own call was applied",
+				     (unsigned)r);
+			}
 		}
 	}
 	if (g_switched)
