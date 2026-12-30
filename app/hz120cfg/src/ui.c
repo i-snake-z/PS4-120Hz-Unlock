@@ -70,8 +70,12 @@ static int cap_y(int cy, int size)
 
 /* Break `s` into at most two lines of `size` that fit in maxw. Spaces are the
  * only break points; a word longer than the line is cut. When text is left
- * over after the second line the tail is cut and marked with "..". */
-static void wrap2(int size, const char *s, int maxw, char out[2][64])
+ * over after the second line the tail is cut and marked with "..". `s` is
+ * UTF-8 and a cut never lands inside a character - a title keeps its é or ñ
+ * whole or hands it to the next line. */
+#define WRAP_MAX 88             /* bytes per line, room for the ".." tail */
+
+static void wrap2(int size, const char *s, int maxw, char out[2][WRAP_MAX + 4])
 {
 	int line;
 
@@ -82,20 +86,25 @@ static void wrap2(int size, const char *s, int maxw, char out[2][64])
 	while (*s == ' ')
 		s++;
 	for (line = 0; line < 2 && *s != 0; line++) {
-		char buf[64];
+		char buf[WRAP_MAX + 4];
 		int  n = 0, fit = 0, brk, k;
 
-		while (s[n] != 0 && n < 56)     /* room for the ".." the tail may get */
+		while (s[n] != 0 && n < WRAP_MAX)
 			n++;
 		for (k = 1; k <= n; k++) {
+			if (k < n && ((unsigned char)s[k] & 0xC0) == 0x80)
+				continue;       /* the middle of a character */
 			memcpy(buf, s, (size_t)k);
 			buf[k] = 0;
 			if (gfx_text_w(size, buf) > maxw)
 				break;
 			fit = k;
 		}
-		if (fit == 0)
+		if (fit == 0) {         /* one character wider than the line */
 			fit = 1;
+			while (s[fit] != 0 && ((unsigned char)s[fit] & 0xC0) == 0x80)
+				fit++;
+		}
 		if (fit < n) {
 			/* never split a word while a space that fits exists */
 			brk = fit;
@@ -106,6 +115,10 @@ static void wrap2(int size, const char *s, int maxw, char out[2][64])
 		}
 		while (fit > 0 && s[fit - 1] == ' ')
 			fit--;
+		/* the window can end in the middle of a character: hand the whole
+		 * one to the next line instead of half of it */
+		while (fit > 0 && ((unsigned char)s[fit] & 0xC0) == 0x80)
+			fit--;
 		memcpy(out[line], s, (size_t)fit);
 		out[line][fit] = 0;
 		s += fit;
@@ -115,8 +128,12 @@ static void wrap2(int size, const char *s, int maxw, char out[2][64])
 	if (line == 2 && *s != 0) {
 		int k = (int)strlen(out[1]);
 
-		while (k > 2 && gfx_text_w(size, out[1]) + gfx_text_w(size, "..") > maxw)
-			out[1][--k] = 0;
+		while (k > 2 && gfx_text_w(size, out[1]) + gfx_text_w(size, "..") > maxw) {
+			k--;
+			while (k > 2 && ((unsigned char)out[1][k] & 0xC0) == 0x80)
+				k--;
+			out[1][k] = 0;
+		}
 		strcat(out[1], "..");
 	}
 }
@@ -235,7 +252,7 @@ static void draw_letter(uint8_t *fb, int x, int y, const Title *t, uint32_t col)
 
 static void draw_card(uint8_t *fb, const Title *t, int x, int y, int selected, const Env *e)
 {
-	char            title[2][64];
+	char            title[2][WRAP_MAX + 4];
 	const uint32_t *icon;
 	uint32_t        st = card_state(t, e);
 	uint32_t        top = selected ? COL_CARD_SEL_TOP : COL_CARD_TOP;
@@ -556,6 +573,8 @@ static void draw_note(uint8_t *fb, int cx, int y, const char *note)
 		first[i] = note[i];
 		i++;
 	}
+	while (i > 0 && ((unsigned char)note[i] & 0xC0) == 0x80)
+		i--;                    /* a UTF-8 character is not cut in half */
 	first[i] = 0;
 	gfx_text_c(fb, cx, y, FONT_SB, first, COL_WARN);
 	if (note[i] == '\n' && note[i + 1] != 0)

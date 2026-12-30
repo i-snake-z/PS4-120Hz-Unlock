@@ -332,11 +332,34 @@ static void glyph_draw(uint8_t *fb, int x, int y, const Font *f, int idx, uint32
 	}
 }
 
-static int glyph_index(int ch)
+/* One UTF-8 character: the code point, *s moved past its bytes. A byte that
+ * does not start a well-formed sequence is read as Latin-1 and costs one byte,
+ * so an 8-bit string still shows something instead of a '?' per byte. */
+static uint32_t utf8_next(const char **s)
 {
-	if (ch < 0x20 || ch > 0x7E)
-		return '?' - 0x20;
-	return ch - 0x20;
+	const unsigned char *p = (const unsigned char *)*s;
+	uint32_t             cp = p[0];
+	int                  need, i;
+
+	if (cp < 0x80) {
+		*s += 1;
+		return cp;
+	}
+	need = cp >= 0xF0 ? 4 : cp >= 0xE0 ? 3 : cp >= 0xC2 ? 2 : 0;
+	if (need == 0 || (need == 4 && cp > 0xF4)) {
+		*s += 1;
+		return cp;
+	}
+	cp &= need == 2 ? 0x1F : need == 3 ? 0x0F : 0x07;
+	for (i = 1; i < need; i++) {
+		if ((p[i] & 0xC0) != 0x80) {    /* cut off: the lead byte alone */
+			*s += 1;
+			return (uint32_t)p[0];
+		}
+		cp = (cp << 6) | (uint32_t)(p[i] & 0x3F);
+	}
+	*s += need;
+	return cp;
 }
 
 int gfx_text(uint8_t *fb, int x, int y, int size, const char *s, uint32_t color)
@@ -345,8 +368,8 @@ int gfx_text(uint8_t *fb, int x, int y, int size, const char *s, uint32_t color)
 
 	if (f == NULL || s == NULL)
 		return x;
-	for (; *s != 0; s++) {
-		int idx = glyph_index((unsigned char)*s);
+	while (*s != 0) {
+		int idx = font_glyph_index(utf8_next(&s));
 
 		glyph_draw(fb, x, y, f, idx, color);
 		x += f->glyph[idx].adv;
@@ -361,8 +384,8 @@ int gfx_text_w(int size, const char *s)
 
 	if (f == NULL || s == NULL)
 		return 0;
-	for (; *s != 0; s++) {
-		last = glyph_index((unsigned char)*s);
+	while (*s != 0) {
+		last = font_glyph_index(utf8_next(&s));
 		w += f->glyph[last].adv;
 	}
 	if (w == 0)

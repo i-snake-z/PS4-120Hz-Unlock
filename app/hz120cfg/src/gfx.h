@@ -41,9 +41,9 @@ void gfx_blit(uint8_t *fb, int x, int y, int w, int h, const uint32_t *src);
  * the button art (padart.c), whose corners are transparent. */
 void gfx_blit_a(uint8_t *fb, int x, int y, int w, int h, const uint32_t *src);
 
-/* Text at (x, y) with y the TOP of the glyph cell for `size` (FONT_* in
- * font.h), not the baseline. gfx_text returns the x just past the last glyph,
- * gfx_text_w the ink width without drawing, gfx_text_h the cell height.
+/* Text at (x, y), UTF-8, with y the TOP of the glyph cell for `size` (FONT_*
+ * in font.h), not the baseline. gfx_text returns the x just past the last
+ * glyph, gfx_text_w the ink width without drawing, gfx_text_h the cell height.
  * gfx_text_c centres on cx, gfx_text_r puts the right ink edge at xr. */
 int gfx_text(uint8_t *fb, int x, int y, int size, const char *s, uint32_t color);
 int gfx_text_w(int size, const char *s);
