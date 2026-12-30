@@ -883,6 +883,10 @@ static int g_cap_want;      /* what the ini asked for, 0 = off               */
 static int g_cap_div = -1;  /* forced rate, -1 = pass the game's own value   */
 static int g_cap_gives;     /* fps that divider really gives on this display */
 static int g_hz_seen;       /* refresh the divisor was computed for          */
+static int g_flip_hooked;   /* the SubmitFlip import slot was pointed        */
+static int g_cap_direct;    /* no SetFlipRate import in the title (CUSA57547):
+                             * the divider is set on the handle the title
+                             * flips with, at its first SubmitFlip           */
 
 static volatile int     g_fr_calls;
 static volatile int     g_fr_last = -1;
@@ -1367,6 +1371,19 @@ static int32_t watch_submitflip(int32_t handle, int32_t buffer, int32_t flip_mod
 {
 	int n = __atomic_fetch_add(&g_flip_calls, 1, __ATOMIC_RELAXED) + 1;
 
+	/* No SetFlipRate import to point (CUSA57547 imports 4 of 41 VideoOut
+	 * names and that is not one of them): the divider is set once, here, on
+	 * the handle the title itself flips with. Same call and same arithmetic
+	 * as the hooked path - only the caller differs. A title that never asks
+	 * for a rate of its own never puts it back. cap=0 leaves this alone. */
+	if (g_cap_direct && g_cap_div >= 0 && g_fn_fliprate != NULL) {
+		static int done;
+		if (__atomic_exchange_n(&done, 1, __ATOMIC_RELAXED) == 0) {
+			int rc = ((vo_setfliprate_fn)g_fn_fliprate)(handle, g_cap_div);
+			hlog("cap: SetFlipRate(handle=%d, rate=%d) rc=0x%08x -> %d fps (cap=%d)",
+			     handle, g_cap_div, (unsigned)rc, g_cap_gives, g_cap_want);
+		}
+	}
 	if ((n & 0x3f) == 1)
 		watch_poll(n == 1);
 	return ((vo_submitflip_fn)g_fn_submitflip)(handle, buffer, flip_mode, flip_arg);
@@ -1808,7 +1825,19 @@ static void cap_install(const HzCfg *cfg)
 	hlog("cap: want=%d display=%dHz -> divisor=%d gives=%d fps", g_cap_want, hz, g_cap_div, g_cap_gives);
 
 	if (import_point((uint64_t)g_fn_fliprate, (uint64_t)cap_setfliprate, "setfliprate") == 0) {
-		hlog("cap: the SetFlipRate import of this title was not found - no cap");
+		/* Measured on CUSA57547: the eboot imports Open / SubmitFlip /
+		 * SetBufferAttribute / RegisterBuffers and no SetFlipRate at all, so
+		 * there is no slot to point and the cap used to be a no-op however it
+		 * was set (cap=120 on a 120 Hz display ran free at 30-150 fps). The
+		 * divider then goes on the handle the title flips with, once, from
+		 * watch_submitflip - which needs the SubmitFlip slot to exist. */
+		if (g_cap_div >= 0 && g_flip_hooked) {
+			g_cap_direct = 1;
+			hlog("cap: no SetFlipRate import in this title - divisor %d goes on the title's flip handle",
+			     g_cap_div);
+		} else {
+			hlog("cap: the SetFlipRate import of this title was not found - no cap");
+		}
 		return;
 	}
 	if (g_cap_div >= 0 && g_fn_flipstatus != NULL)
@@ -1909,7 +1938,9 @@ plugin_load(int32_t argc, const char *argv[])
 		if (g_switched && g_fn_change != NULL && mode_slots("sceAvSettingChangeOutputMode3") > 0)
 			(void)import_point((uint64_t)g_fn_change, (uint64_t)guard_change3, "change3");
 		if (g_fn_submitflip != NULL)
-			(void)import_point((uint64_t)g_fn_submitflip, (uint64_t)watch_submitflip, "submitflip");
+			g_flip_hooked =
+				import_point((uint64_t)g_fn_submitflip, (uint64_t)watch_submitflip,
+					     "submitflip") > 0;
 		if (g_fn_vout_config != NULL && mode_slots("sceVideoOutConfigureOutputMode_") > 0)
 			(void)import_point((uint64_t)g_fn_vout_config, (uint64_t)guard_vout_config, "voutcfg");
 		if (g_fn_vout_setany != NULL && mode_slots("sceVideoOutModeSetAny_") > 0)
