@@ -4,7 +4,8 @@ A **GoldHEN plugin + settings app** that make a retail **PS4** (Pro, Slim or
 base) output **1920x1080 @ 120 Hz** for the games you pick, with an optional,
 rock-steady **frame-rate cap**: 120, 60, 40 or 30 fps, or off.
 
-**Tested on a PS4 Pro** - FW 11.00, GoldHEN 2.4b18, a 1080p120 monitor. Games
+**Tested on a PS4 Pro** - FW 11.00, GoldHEN 2.4b18, a 1080p120 monitor and a 4K
+TV (shell at 2160p60, which the plugin drops to 1080p120 for the game). Games
 that run at **120 fps**: Cuphead, Dead Cells, Hades, Hollow Knight, Hollow Knight:
 Silksong, God of War Sons of Sparta (90-120). Games held at **40 fps on a 120 Hz
 output**: Bloodborne, Crash Team Racing, DARK SOULS III, Red Dead Redemption 2,
@@ -12,6 +13,11 @@ Sekiro. The [tested games](#tested-games) table has the per-title settings.
 It should work on a **base / Slim retail PS4** just the same - 120 Hz output comes
 from the firmware, not from Pro hardware (VCFG reports 1080p120 running on a PS4
 Slim); it is simply not tested on one here.
+
+**Nothing to change on the console, 4K included.** A PS4 Pro on a 4K TV runs the
+shell at 2160p60; the plugin asks for 1920x1080 @ 120 Hz instead when a game you
+enabled starts, and the shell's own 2160p60 is back the moment the game closes
+(tested on a PS4 Pro at 2160p60 - [step 3](#3-resolution-the-plugin-switches-to-1080p-itself)).
 
 - **`plugin/hz120.prx`** - the plugin. GoldHEN loads it into the games named in
   `/data/GoldHEN/plugins.ini`, and into nothing else. It is the only thing that
@@ -171,9 +177,9 @@ the monitor's Information page reads **1920x1080 / 120 Hz**:
 
 - **a retail PS4** - PS4 Pro (what it was tested on: FW 11.00, GoldHEN 2.4b18),
   base or Slim (same firmware, same mechanism - just not tested here) - with
-  **GoldHEN**, and the console's video output set to **1080p** (a PS4 Pro on a
-  4K TV outputs 2160p by default, and the 120 Hz mode only exists at 1080p - see
-  [step 3](#3-set-the-consoles-output-to-1080p))
+  **GoldHEN**. The console's video output can stay on whatever it is - 2160p
+  included, no 1080p setting to change (see
+  [step 3](#3-resolution-the-plugin-switches-to-1080p-itself))
 - a **TV / monitor that accepts 1080p120** on the HDMI input you use (switch that
   input to "Enhanced HDMI" / "HDMI 2.0" in the TV menu if it has such a setting)
 - the app's `.pkg` (`IV0000-HZCF00001_00-HZ120CFG00000000.pkg`) from the
@@ -195,7 +201,7 @@ That is the plugin install too. At start the app looks for
 `/data/GoldHEN/plugins/hz120.prx` and, when it is not there, fetches
 `build/hz120.prx` from the repo, checks it against the size and sha256 in the
 manifest and writes it `0777` - the mode GoldHEN's loader needs. The message line
-then says `PLUGIN 1.0.5 INSTALLED FROM THE REPO` and the top bar reads
+then says `PLUGIN 1.0.6 INSTALLED FROM THE REPO` and the top bar reads
 `PLUGIN OK`. The console needs the internet **once**, on that first start; after
 that nothing is downloaded unless you accept an update.
 
@@ -225,7 +231,7 @@ Two gotchas on the console (the klog lines are in [docs/build.md](docs/build.md)
   hands it back *decrypted*, so `SIZE`/`RETR` report an unpacked ELF (115,056
   bytes, not 92,224); `LIST` shows the real size and the console loads the file
   fine. What actually ran is line 1 of `/data/hz120/hz120-<TITLE_ID>.log`
-  (`plugin_load 1.0.5 ...`).
+  (`plugin_load 1.0.6 ...`).
 
 The app repairs the mode on every start, so a plugin it wrote itself never hits
 either problem.
@@ -235,20 +241,46 @@ sends to the klog, written at every start. A run that closes with an error code
 can be reported from that file alone, with no PC listening on the klog port
 ([docs/build.md](docs/build.md)).
 
-### 3. Set the console's output to 1080p
+### 3. Resolution: the plugin switches to 1080p itself
 
-**The plugin changes the refresh rate only - it keeps the resolution the console
-is already outputting.** On a **PS4 Pro with a 4K TV** the shell is at
-**2160p @ 60 Hz**, so the plugin asks for 2160p @ 120 Hz, a mode the PS4 does not
-have: the console refuses it (`switch: ChangeOutputMode3 rc=0x809a0005 - the mode
-was NOT changed` in `/data/hz120/hz120-<TITLE_ID>.log`) and the game stays at
-4K60. Nothing breaks - 120 Hz simply does not happen.
+**Nothing to set.** The 120 Hz mode only exists at 1920x1080, so the plugin asks
+for **1080p @ 120 Hz** whatever the console is on: a **PS4 Pro whose shell runs
+at 2160p @ 60 Hz** (Settings -> Sound and Screen -> Video Output Settings ->
+Resolution on **Automatic**, the default on a 4K TV) is switched down to
+1080p120 when a game you enabled starts, and the shell's own 2160p60 is back the
+moment the game closes. Backing out of the game any other way does the same: the
+mode a game runs in belongs to that process.
 
-**Settings -> Sound and Screen -> Video Output Settings -> Resolution -> 1080p**
-(on a PS4 Pro, "Automatic" picks 2160p whenever the TV offers it). The console is
-then at 1080p60, and the plugin switches it to **1080p120** for each game you
-enabled - and back when the game closes. HDR on a PS4 Pro only exists at 2160p,
-so 1080p120 and HDR are one or the other.
+In `/data/hz120/hz120-<TITLE_ID>.log` that is (PS4 Pro, shell at 2160p60, Bloodborne):
+
+```
+switch: console is at res=12 - asking for 1080p with the 120 Hz (the 120 Hz mode exists at 1080p only)
+switch: asking for res=11 refresh=13 (from refresh=3 res=12 enc=1 range=1 color=2 depth=24)
+switch: readback refresh=13 (120Hz) res=11 enc=1 depth=24
+plugin_load done: 120 Hz is on, cap=40 -> 40 fps
+```
+
+(resolution 11 is 1920x1080, 12 is 3840x2160; refresh 13 is 120 Hz, 3 is 60 Hz.)
+Encoding, range and colorimetry stay the ones the console was using, so the
+1080p120 mode is the same one a console set to 1080p60 gets - the screenshots in
+this README, the `trust=` line, the cap, all of it unchanged.
+
+Builds up to **1.0.5** kept the shell's resolution and asked for **2160p120**, a
+mode the PS4 does not have - the console refused it and the game stayed at 4K60:
+
+```
+switch: asking for res=12 refresh=13 (from refresh=3 enc=1 range=1 color=2 depth=24)
+switch: ChangeOutputMode3 rc=0x809a0005 - the mode was NOT changed
+```
+
+That is what the earlier versions of this README told you to work around by
+setting the console to 1080p by hand. **1.0.6** asks for 1080p itself; the
+console's own resolution setting is no longer part of the setup.
+
+HDR on a PS4 Pro only exists at 2160p, so a game runs **SDR** while it is at
+1080p120 - HDR comes back with the 2160p shell when the game closes. Set the
+console to 1080p by hand if you prefer the shell itself to be 1080p (then every
+title, enabled or not, is at 1080p; the plugin still asks for 1080p120).
 
 ### 4. Enable your games
 
@@ -287,9 +319,12 @@ library ever fills that, the message line says `LIST FULL: n TITLES, m LEFT OUT`
 ### 5. Start the game
 
 GoldHEN reads `plugins.ini` at every game launch, so nothing has to be restarted.
-Only the games you enabled get the plugin; everything else is untouched. The
-plugin switches the 1080p60 output of step 3 to 1920x1080 @ 120 Hz, reads the
-mode back, and the cap (if on) follows the refresh.
+Only the games you enabled get the plugin; everything else is untouched - they
+keep running in whatever the console is set to (2160p60 on a PS4 Pro with a 4K
+TV). For a game you enabled the plugin switches the output to **1920x1080 @
+120 Hz** (from 2160p60 if that is what the shell was on), reads the mode back,
+and the cap (if on) follows the refresh. Closing the game puts the shell's own
+mode back - 2160p60 on a 4K TV, 1080p60 if you set the console to 1080p.
 
 ---
 

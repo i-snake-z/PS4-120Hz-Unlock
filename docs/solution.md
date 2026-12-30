@@ -66,6 +66,47 @@ VCFG uses, reverse-engineered on the console):
    again - any other answer is the last word, logged and left alone.
 5. **Read the mode back** and compare the refresh ordinal.
 
+### The resolution is asked for, not inherited (1.0.6)
+
+The descriptor's `resolution` field is **11 (1080p) whatever the console is on
+now** - 1080p120 is the only 120 Hz mode there is. Up to 1.0.5 that field was
+copied from the current mode, which works at 1080p and is impossible at 2160p: a
+PS4 Pro whose shell runs at 2160p60 was asked for 2160p120 and got `0x809a0005`.
+Measured on the 4K TV (EDID `0xd47b99b7`), CUSA03173, plugin 1.0.5:
+
+```
+[hz120] cur(dev=0x7000) enc=1 range=1 color=2 depth=24 refresh=3 (60Hz) res=12
+[hz120] switch: asking for res=12 refresh=13 (from refresh=3 enc=1 range=1 color=2 depth=24)
+[hz120] switch: ChangeOutputMode3 rc=0x809a0005 - the mode was NOT changed
+```
+
+and the same console and title with 1.0.6:
+
+```
+[hz120] switch: console is at res=12 - asking for 1080p with the 120 Hz (the 120 Hz mode exists at 1080p only)
+[hz120] switch: asking for res=11 refresh=13 (from refresh=3 res=12 enc=1 range=1 color=2 depth=24)
+[hz120] switch: readback refresh=13 (120Hz) res=11 enc=1 depth=24
+[hz120] plugin_load done: 120 Hz is on, cap=40 -> 40 fps
+```
+
+The way back did not change: the marker holds the descriptor that was on screen
+(2160p included) and `avs_mode_build_60()` restores it, so closing the title
+returns the shell to 2160p60. One rule was added to `recover_from_marker()`: the
+saved descriptor is only replayed while the display is still on 120 Hz. A display
+already back in the 60 Hz family is the shell's own mode, and the marker is only
+dropped - which also keeps a resolution changed in the meantime from being
+overwritten with the stale one:
+
+```
+[hz120] marker: display is already back at 60 Hz (refresh=3 res=12) - dropping the marker (saved refresh=3 res=11)
+```
+
+That line is CUSA03041 at 1.0.6: its marker had been written on the 1080p monitor
+(res=11) and the next launch came on the 4K TV (res=12). The 1.0.5 code replayed
+that marker always - `revert_mode(&pre, ...)` restores the saved descriptor as it
+is, resolution included - so the console would have been asked for the saved
+1080p@60 before the switch. That is the path the 1.0.6 rule closes.
+
 ### 0x7000
 
 `0x7000` is the device id the working call is made against. It was the one value
