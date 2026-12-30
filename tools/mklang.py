@@ -413,7 +413,7 @@ def main():
     if args.check:
         for path, want in ((IDS_H, ids), (TAB_C, tab)):
             cur = path.read_text(encoding='utf-8', newline='') \
-                if path.exists() else None
+                .replace('\r\n', '\n') if path.exists() else None
             if cur != want:
                 print('%s is NOT current - run: python tools/mklang.py' % path)
                 return 1

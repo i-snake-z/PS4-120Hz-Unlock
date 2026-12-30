@@ -1,8 +1,11 @@
 # font.c and padart.c are generated tables compared byte for byte
 # (tools/mkfont.py rewrites font.c in place), so git must never touch their
 # line endings, whatever core.autocrlf says on the machine that cloned this.
+# The same goes for the language tables tools/mklang.py generates.
 app/hz120cfg/src/font.c    -text
 app/hz120cfg/src/padart.c  -text
+app/hz120cfg/src/lang_ids.h -text
+app/hz120cfg/src/lang_tab.c -text
 
 # generated text the console compares byte for byte: build/latest.txt is read
 # by the app's update check (sizes + sha256), games/index.txt by the preset
