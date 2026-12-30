@@ -85,10 +85,16 @@ static inline int avs_mode_valid(const AvsMode *m)
 }
 
 /*
- * The 120 Hz request for the mode that is on screen right now: encoding, range,
- * colorimetry and resolution are the ones the console is already using, only
- * the rate changes. The 20/24-bit depth is kept at 24 because 1080p120 at
+ * The 120 Hz request. 1920x1080 is the only resolution the 120 Hz mode exists
+ * at, so that is what is asked for whatever the console is on now: a PS4 Pro
+ * whose shell runs at 2160p60 would otherwise be asked for 2160p120 - a mode
+ * the console does not have, answered with 0x809a0005 - and 120 Hz would never
+ * happen on a 4K TV. Encoding, range and colorimetry stay the ones the console
+ * is already using; the 20/24-bit depth is kept at 24 because 1080p120 at
  * 24 bpp is 297 MHz TMDS - inside HDMI 1.4b.
+ *
+ * The way back is avs_mode_build_60 below: the descriptor that was on screen
+ * before the switch (2160p included) is what gets restored.
  */
 static inline void avs_mode_build_120(AvsMode *out, const AvsMode *cur)
 {
@@ -100,7 +106,7 @@ static inline void avs_mode_build_120(AvsMode *out, const AvsMode *cur)
 	out->range      = have ? cur->range : 1u;
 	out->colorimetry = have ? cur->colorimetry : 1u;
 	out->depth      = 24u;
-	out->resolution = have ? cur->resolution : (uint64_t)AVS_RES_1080P;
+	out->resolution = (uint64_t)AVS_RES_1080P;
 	out->refresh_rate = AVS_HZ_120_CODE;
 	out->reserved[0] = 0u;
 }

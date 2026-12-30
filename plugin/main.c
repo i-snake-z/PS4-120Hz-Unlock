@@ -628,12 +628,21 @@ static int revert_mode(const AvsMode *pre, const char *why)
 }
 
 /* A marker on disk means an earlier load switched the mode and never put it
- * back: undo that first, before anything else is considered. */
+ * back: undo that first, before anything else is considered.
+ *
+ * Whether there is anything left to undo is read from the display itself: a
+ * refresh in the 60 Hz family is the shell's own mode (the shell re-takes the
+ * display when a title exits), so the marker has nothing to do any more and is
+ * only dropped - which also keeps a resolution the user changed in the
+ * meantime from being overwritten with the stale saved one. A display still on
+ * 120 Hz - the session that switched it never got its mode back - is what the
+ * saved descriptor is put back onto. */
 static void recover_from_marker(void)
 {
 	char     path[64];
-	AvsMode  pre;
+	AvsMode  pre, cur;
 	uint32_t crc = 0, now;
+	int      hz;
 
 	path_marker(path, sizeof(path));
 	if (!file_exists(path))
@@ -649,9 +658,16 @@ static void recover_from_marker(void)
 		hlog("marker: display changed (saved 0x%08x, now 0x%08x) - not restoring the old mode", crc, now);
 		revert_mode(NULL, "marker/other-display");
 	} else {
-		hlog("marker: left behind (saved refresh=%llu res=%llu) - restoring it",
-		     (unsigned long long)pre.refresh_rate, (unsigned long long)pre.resolution);
-		revert_mode(&pre, "marker");
+		hz = (read_cur(&cur) == 0) ? avs_hz_from_code(cur.refresh_rate) : -1;
+		if (hz == 60) {
+			hlog("marker: display is already back at 60 Hz (refresh=%llu res=%llu) - dropping the marker (saved refresh=%llu res=%llu)",
+			     (unsigned long long)cur.refresh_rate, (unsigned long long)cur.resolution,
+			     (unsigned long long)pre.refresh_rate, (unsigned long long)pre.resolution);
+		} else {
+			hlog("marker: left behind (saved refresh=%llu res=%llu) - restoring it",
+			     (unsigned long long)pre.refresh_rate, (unsigned long long)pre.resolution);
+			revert_mode(&pre, "marker");
+		}
 	}
 	marker_remove();
 }
@@ -689,9 +705,13 @@ static void switch_to_120(const HzCfg *cfg)
 	}
 	g_saved = cur;
 	g_have_saved = 1;
-	hlog("switch: asking for res=%llu refresh=13 (from refresh=%llu enc=%u range=%u color=%u depth=%u)",
+	if (cur.resolution != (uint64_t)AVS_RES_1080P)
+		hlog("switch: console is at res=%llu - asking for 1080p with the 120 Hz (the 120 Hz mode exists at 1080p only)",
+		     (unsigned long long)cur.resolution);
+	hlog("switch: asking for res=%llu refresh=13 (from refresh=%llu res=%llu enc=%u range=%u color=%u depth=%u)",
 	     (unsigned long long)want.resolution, (unsigned long long)cur.refresh_rate,
-	     (unsigned)want.encoding, (unsigned)want.range, (unsigned)want.colorimetry, (unsigned)want.depth);
+	     (unsigned long long)cur.resolution, (unsigned)want.encoding, (unsigned)want.range,
+	     (unsigned)want.colorimetry, (unsigned)want.depth);
 
 	r = ask_mode(&want);
 	if (r != 0) {
