@@ -48,3 +48,8 @@ const char *lang_tag(void);
  * choice. Returns the index it set. Call it before the first ui_draw.
  */
 int lang_detect(void);
+
+/* The console's language setting (ORBIS_SYSTEM_SERVICE_PARAM_ID_LANG):
+ * 1 English (US), 4 German, 7 Portuguese (Portugal) ... - -1 when the system
+ * service will not say (langdetect.c). */
+int lang_console_param(void);

@@ -613,6 +613,10 @@ int main(void)
 	(void)mkdir(CFG_DIR, 0777);
 	(void)log_file_open(LOG_FILE);
 	LOGI("%s %s starting", APP_NAME, APP_VERSION);
+	/* the language of everything the screen says (langdetect.c): the console's
+	 * own setting, or `lang=` in CFG_DIR "/hz120cfg.lang"; English on any
+	 * doubt. Before the first ui_draw, after the log is open so it is on file. */
+	(void)lang_detect();
 
 	if (video_init() != 0)
 		goto done;

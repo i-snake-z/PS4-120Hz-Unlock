@@ -15,9 +15,17 @@
 #include "gfx.h"
 #include "host.h"
 #include "icon.h"
+#include "lang.h"
 #include "order.h"
 #include "sha256.h"
 #include "ui.h"
+
+/* The language the preview is drawn in: -DPREVIEW_LANG="de" from
+ * tools/uipreview.py --lang de. Without it the screens are English, which is
+ * also what the app shows on a console that says nothing else. */
+#ifndef PREVIEW_LANG
+#define PREVIEW_LANG "en"
+#endif
 
 #define N_TITLES 27
 
@@ -278,6 +286,8 @@ int preview_main(void)
 {
 	Env  env;
 	char msg[96];
+
+	lang_set(lang_by_tag(PREVIEW_LANG));   /* --lang; English when unknown */
 
 	env.edid = 0x71CC4D27u;
 	env.has_edid = 1;

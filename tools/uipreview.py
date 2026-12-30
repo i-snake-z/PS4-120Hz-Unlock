@@ -9,6 +9,7 @@ logs/ref/games.jpg is there, otherwise generated patterns are used; titles
 without an icon exercise the letter-tile fallback.
 
     python tools/uipreview.py
+    python tools/uipreview.py --lang pt-BR    -> logs/previewN_pt-BR.png
 
 Output: logs/preview1.png (cursor on the first card + a message, PRESET tags)
         logs/preview2.png (second page, no message)
@@ -26,6 +27,7 @@ Output: logs/preview1.png (cursor on the first card + a message, PRESET tags)
 
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import shutil
@@ -137,6 +139,13 @@ def run(cmd: list[str]) -> None:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lang", metavar="TAG",
+                    help="draw the screens in the language of lang/<TAG>.txt "
+                         "(pt-BR, de, ...); the PNGs are named previewN_<TAG>.png")
+    tag = ap.parse_args().lang
+    suffix = f"_{tag}" if tag else ""
+
     WORK.mkdir(parents=True, exist_ok=True)
     print("uipreview: icons")
     prepare_icons()
@@ -152,11 +161,12 @@ def main() -> int:
     for src in SOURCES:
         obj = WORK / (src.stem + ".obj")
         objs.append(obj)
+        extra = [f'-DPREVIEW_LANG="{tag}"'] if tag and src.stem == "preview" else []
         run([clang, "--target=x86_64-pc-windows-msvc", "-O2", "-ffreestanding",
              "-fno-stack-protector", "-fno-builtin",
              "-isystem", str(PREVIEW / "include"), "-I", str(APP),
              "-I", str(ROOT / "common"),      # hzver.h, via config.h
-             "-c", str(src), "-o", str(obj)])
+             *extra, "-c", str(src), "-o", str(obj)])
 
     exe = WORK / "uipreview.exe"
     run([str(lld), "/nologo", "/entry:entry", "/subsystem:console", "/nodefaultlib",
@@ -177,9 +187,9 @@ def main() -> int:
         if not ppm.exists():
             raise SystemExit(f"missing {ppm}")
         img = Image.open(ppm)
-        out = ROOT / "logs" / f"preview{n}.png"
+        out = ROOT / "logs" / f"preview{n}{suffix}.png"
         img.save(out)
-        small = ROOT / "logs" / f"preview{n}_small.png"
+        small = ROOT / "logs" / f"preview{n}_small{suffix}.png"
         img.resize((1152, 648), Image.LANCZOS).save(small)
         print(f"  {out.name}: {img.size} -> {small.name}")
 
