@@ -1379,15 +1379,20 @@ static int32_t watch_submitflip(int32_t handle, int32_t buffer, int32_t flip_mod
  * the display drops to 60 Hz within the first ten seconds of the title's video
  * init, right before the burst of SetFlipRate calls.
  *
- * Both are passed straight through and re-read afterwards: what the title asked
- * for is logged as fields (decode_mode) and the display is put back on 120 Hz
- * if the call left it. ConfigureOutputMode_ used to be swallowed while 120 Hz
- * was held - answered 0 without calling the console - and that is what made
- * CUSA03041's HDR switch do nothing: its ConfigureOutputMode_ call carries
- * colorimetry=12 (BT.2020 PQ), the HDR colour space, and the call is the only
- * place the title asks for it (the mode struct on its stack is
- * ff0cffff00000020: size 0x20, encoding/range "any", colorimetry 12, depth
- * "any", refresh and resolution "any").
+ * ConfigureOutputMode_ is where a title asks for HDR: the mode struct on
+ * CUSA03041's stack is ff0cffff00000020 - size 0x20, encoding/range "any",
+ * colorimetry 12 (BT.2020 PQ), depth "any", refresh and resolution "any" -
+ * while its ModeSetAny_ call carries colorimetry 0xff ("no HDR"). The call used
+ * to be swallowed while 120 Hz was held (answered 0 without calling the
+ * console), and that is why the HDR switch did nothing. Passed straight through
+ * (the 1.0.6 probe) it does switch HDR - but the "any" resolution and refresh
+ * are filled in by the console with its own system mode: with the console set
+ * to 4K that is 2160p60, so the monitor went black, and the 120 Hz re-ask that
+ * followed took its depth from the 2160p mode (24, no deep colour) and lost the
+ * HDR again. Hence the mode is filled in here (see guard_vout_config) and the
+ * colour space applied at 1080p120 in one call. ModeSetAny_ carries no colour
+ * space and is passed through, with the display put back on 120 Hz if the call
+ * left it.
  */
 typedef int64_t (*vo_generic_fn)(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                                  uint64_t a6);
@@ -1435,8 +1440,15 @@ static void decode_mode(const char *what, uint64_t p)
 	     (unsigned long long)m->resolution);
 }
 
-/* Put the display back on 120 Hz if the title has just moved it, and say so. */
-static void reassert_120(const char *why)
+/*
+ * Put the display back on 120 Hz if the title has just moved it, and say so.
+ * `depth_hint` is the depth the title's request needs (AVS_DEPTH_HDR when it
+ * asked for HDR, 0 = whatever the console reports): without it a re-ask made
+ * from a 2160p60 descriptor - the mode a ConfigureOutputMode_ call falls back to
+ * when the console is set to 4K - would be built at depth 24 and lose the HDR
+ * the title had just turned on.
+ */
+static void reassert_120(const char *why, uint8_t depth_hint)
 {
 	AvsMode cur, want, back;
 	int32_t r;
@@ -1447,15 +1459,21 @@ static void reassert_120(const char *why)
 		hlog("%s: display could not be read back - nothing done", why);
 		return;
 	}
-	if (cur.refresh_rate == AVS_HZ_120_CODE) {
-		hlog("%s: display is refresh=13 (120Hz) res=%llu - nothing to redo", why,
-		     (unsigned long long)cur.resolution);
+	if (cur.refresh_rate == AVS_HZ_120_CODE && cur.resolution == (uint64_t)AVS_RES_1080P &&
+	    (depth_hint == 0u || cur.depth == depth_hint)) {
+		hlog("%s: display is refresh=13 (120Hz) res=%llu depth=%u - nothing to redo", why,
+		     (unsigned long long)cur.resolution, (unsigned)cur.depth);
 		return;
 	}
-	hlog("%s: display is refresh=%llu (%dHz) res=%llu - asking for 120 Hz again", why,
+	hlog("%s: display is refresh=%llu (%dHz) res=%llu depth=%u - asking for 120 Hz again", why,
 	     (unsigned long long)cur.refresh_rate, avs_hz_from_code(cur.refresh_rate),
-	     (unsigned long long)cur.resolution);
+	     (unsigned long long)cur.resolution, (unsigned)cur.depth);
 	avs_mode_build_120(&want, &cur);
+	if (depth_hint != 0u && want.depth != depth_hint) {
+		hlog("%s: depth %u from that mode -> %u (the colour space the title asked for)", why,
+		     (unsigned)want.depth, (unsigned)depth_hint);
+		want.depth = depth_hint;
+	}
 	r = ask_120(&want, why);
 	if (r != 0) {
 		hlog("%s: re-ask rc=0x%08x - the display stays at %dHz", why, (unsigned)r,
@@ -1463,26 +1481,98 @@ static void reassert_120(const char *why)
 		return;
 	}
 	if (read_cur(&back) == 0)
-		hlog("%s: readback refresh=%llu (%dHz) res=%llu", why,
+		hlog("%s: readback refresh=%llu (%dHz) res=%llu depth=%u", why,
 		     (unsigned long long)back.refresh_rate, avs_hz_from_code(back.refresh_rate),
-		     (unsigned long long)back.resolution);
+		     (unsigned long long)back.resolution, (unsigned)back.depth);
 }
 
+/*
+ * sceVideoOutConfigureOutputMode_(handle, reserved, const Mode *mode, options,
+ * size_mode, size_options) - the mode is the third argument on the stack
+ * (shadPS4's HLE reads the same six arguments; measured on CUSA03041 as
+ * (0x4e110200, 0, 0x7eeb1fd80, 0, 0x20, 0x10)).
+ *
+ * The mode a title passes says "any" (0xff) for resolution and refresh and
+ * carries the colour space it wants: 12 = BT.2020 PQ for HDR, 0xff = no HDR.
+ * Handed to the console as it is, the "any" fields come back as the console's
+ * own system mode - 2160p60 on a console set to 4K - and with 120 Hz held that
+ * is the failure the console log shows twice over: the display jumped to
+ * 2160p60 (monitor black) and the 120 Hz re-ask rebuilt its depth from that
+ * 2160p mode (24) so the HDR was gone.
+ *
+ * So while 120 Hz is held the request is filled in and made on the title's
+ * behalf: resolution 11 (1080p), refresh 13 (120 Hz), and for an HDR ask the
+ * depth the console itself uses at 1080p (36 = 12 bpc deep colour). One mode
+ * change, the title's colour space at 1080p120. If the console refuses the
+ * filled-in request the title's own call is made unchanged (then the display is
+ * put back on 120 Hz afterwards, as before). The title's struct is copied back
+ * before returning: it is the title's own stack.
+ */
 static int64_t guard_vout_config(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5,
                                  uint64_t a6)
 {
 	vo_generic_fn orig = (vo_generic_fn)g_fn_vout_config;
 	int64_t       r;
+	AvsMode       save, m;
+	int           fill;
+	uint8_t       hint = 0;
 
 	hlog("game: sceVideoOutConfigureOutputMode_(0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx, 0x%llx) switched=%d",
 	     (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
 	     (unsigned long long)a4, (unsigned long long)a5, (unsigned long long)a6, g_switched);
 	decode_mode("game: ConfigureOutputMode_ mode", a3);
 	dump_stack_qwords("game: cfg arg3 stack", a3);
-	r = orig(a1, a2, a3, a4, a5, a6);
-	hlog("game: ConfigureOutputMode_ rc=0x%x - the title's own call was applied", (unsigned)r);
+
+	/* the colour space the title asked for: kept for the 120 Hz re-ask below */
+	if (a3 >= 0x7e0000000ULL && a3 + 32ULL <= 0x800000000ULL && (a3 & 3u) == 0 &&
+	    ((const AvsMode *)a3)->colorimetry == AVS_COLOR_BT2020PQ)
+		hint = AVS_DEPTH_HDR;
+
+	fill = g_switched && a3 >= 0x7e0000000ULL && a3 + 32ULL <= 0x800000000ULL && (a3 & 3u) == 0 &&
+	       *(const uint32_t *)a3 == (uint32_t)sizeof(AvsMode);
+	if (fill) {
+		memcpy(&save, (const void *)a3, sizeof(save));
+		if (save.resolution == (uint64_t)AVS_RES_1080P &&
+		    save.refresh_rate == AVS_HZ_120_CODE) {
+			hlog("game: the mode the title made already is res=11 refresh=13 - passed unchanged");
+			fill = 0;
+		}
+	}
+	if (!fill) {
+		r = orig(a1, a2, a3, a4, a5, a6);
+		hlog("game: ConfigureOutputMode_ rc=0x%x - the title's own call was applied", (unsigned)r);
+	} else {
+		m = save;
+		m.resolution = (uint64_t)AVS_RES_1080P;
+		m.refresh_rate = AVS_HZ_120_CODE;
+		if (m.colorimetry == AVS_COLOR_BT2020PQ && (m.depth == 0u || m.depth == 0xffu))
+			m.depth = AVS_DEPTH_HDR;
+		memcpy((void *)a3, &m, sizeof(m));
+		hlog("game: the call is filled in: res=%llu->11 refresh=%llu->13 depth=%u->%u colorimetry=%u kept",
+		     (unsigned long long)save.resolution, (unsigned long long)save.refresh_rate,
+		     (unsigned)save.depth, (unsigned)m.depth, (unsigned)m.colorimetry);
+		r = orig(a1, a2, a3, a4, a5, a6);
+		if (r != 0 && m.depth != save.depth) {
+			m.depth = save.depth;
+			memcpy((void *)a3, &m, sizeof(m));
+			hlog("game: depth=%u was refused (rc=0x%08x) - retried with the title's own depth=%u",
+			     (unsigned)AVS_DEPTH_HDR, (unsigned)r, (unsigned)m.depth);
+			r = orig(a1, a2, a3, a4, a5, a6);
+		}
+		memcpy((void *)a3, &save, sizeof(save));   /* the title's own stack, left as it was */
+		if (r == 0)
+			hlog("game: ConfigureOutputMode_ rc=0 - colorimetry=%u applied at res=11 refresh=13 depth=%u",
+			     (unsigned)m.colorimetry, (unsigned)m.depth);
+		else {
+			hlog("game: the filled-in request rc=0x%x - passing the title's own call through",
+			     (unsigned)r);
+			r = orig(a1, a2, a3, a4, a5, a6);
+			hlog("game: ConfigureOutputMode_ rc=0x%x - the title's own call was applied",
+			     (unsigned)r);
+		}
+	}
 	if (g_switched)
-		reassert_120("after the title's ConfigureOutputMode_");
+		reassert_120("after the title's ConfigureOutputMode_", hint);
 	return r;
 }
 
@@ -1497,7 +1587,7 @@ static int64_t guard_vout_setany(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t
 	     (unsigned long long)a4, (unsigned long long)r, g_switched);
 	decode_mode("game: ModeSetAny_ mode", a1);
 	if (g_switched)
-		reassert_120("after the title's ModeSetAny_");
+		reassert_120("after the title's ModeSetAny_", 0u);
 	return r;
 }
 
