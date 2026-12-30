@@ -41,6 +41,7 @@ ICONS = ROOT / "logs" / "preview_icons"
 REF = ROOT / "logs" / "ref" / "games.jpg"
 
 SOURCES = [APP / "font.c", APP / "gfx.c", APP / "padart.c", APP / "ui.c",
+           APP / "lang.c", APP / "lang_tab.c",
            APP / "order.c", APP / "sha256.c", PREVIEW / "host.c", PREVIEW / "preview.c"]
 
 CFG = (APP / "config.h").read_text()

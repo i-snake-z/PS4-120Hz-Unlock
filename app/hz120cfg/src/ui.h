@@ -63,7 +63,8 @@ int ui_cap_index(int cap);
 int ui_cap_next(int cap);
 int ui_cap_prev(int cap);
 
-/* "CAP OFF" / "CAP 60 FPS" ... for the card and the message line. */
+/* "CAP OFF" / "CAP 60 FPS" ... for the card and the message line, in the
+ * current language (lang.h). A shared buffer, valid until the next call. */
 const char *ui_cap_label(int cap);
 
 /* Draw the whole screen around `sel` (0 .. n-1). `msg` may be NULL or empty. */

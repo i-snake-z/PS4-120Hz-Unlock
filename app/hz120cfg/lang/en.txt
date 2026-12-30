@@ -1,0 +1,95 @@
+# The app's strings, English - the master copy.
+#
+# tools/mklang.py turns this file and its siblings (pt-PT.txt, pt-BR.txt, es.txt,
+# fr.txt, de.txt, it.txt, nl.txt) into src/lang_ids.h and src/lang_tab.c. One
+# key per line: `key = text`; the key becomes STR_<KEY> in C. A language file
+# that leaves a key out gets the English text for it.
+#
+# Format specifiers (%s, %d, %u, %ld) must appear in the same order and the same
+# kind as here - mklang.py refuses a translation that moves or drops one.
+# `\n` splits a note into two lines. Only the characters of the bitmap font can
+# be drawn: ASCII plus Latin-1 0xa0..0xff (no curly quotes, no ellipsis - use
+# ' and ...).
+#
+# What is a name rather than a sentence stays untranslated everywhere: PS4,
+# 120 HZ, GoldHEN, hz120.prx, TV, /DATA/PKG, a title id, a version number.
+
+# --- header: app name, status chips -----------------------------------------
+hdr_app = 120HZ UNLOCK
+chip_plugin_ok = PLUGIN OK
+chip_plugin_missing = PLUGIN MISSING
+chip_no_goldhen = NO GOLDHEN
+chip_update = UPDATE %s
+chip_tv = TV 0X%08X
+chip_tv_unknown = TV UNKNOWN
+
+# --- section heading, count pill, card-state legend -------------------------
+sec_games = GAMES
+sec_found = %d FOUND
+leg_off = OFF
+leg_other_tv = OTHER TV
+leg_120 = 120 HZ
+
+# --- message line ------------------------------------------------------------
+page_label = PAGE %d / %d
+
+# --- footer hints (one per button, inside a 360 px cell) --------------------
+hint_enable = ENABLE / DISABLE
+hint_cap = CAP LOWER / HIGHER
+hint_preset = GET PRESET
+hint_move = MOVE
+hint_exit = EXIT
+
+# --- card -------------------------------------------------------------------
+tag_preset = PRESET
+tag_preset_ok = PRESET OK
+st_120_on = 120 HZ ON
+st_120_off = 120 HZ OFF
+st_no_trust = NO TRUST
+st_this_tv = THIS TV
+st_other_tv = OTHER TV
+cap_off = CAP OFF
+cap_fps = CAP %d FPS
+
+# --- empty grid --------------------------------------------------------------
+no_titles = NO TITLES FOUND
+
+# --- update panel ------------------------------------------------------------
+upd_available = UPDATE AVAILABLE
+upd_build = THIS BUILD %s   ->   %s
+upd_files = PLUGIN hz120.prx  +  APP .pkg
+upd_now = UPDATE NOW
+upd_not_now = NOT NOW
+upd_source = FROM THE REPO - SHA256 CHECKED BEFORE INSTALL
+upd_continue = CONTINUE
+
+# --- message line, written by main.c ----------------------------------------
+msg_cannot_list = CANNOT LIST TITLES
+msg_list_full = LIST FULL: %d TITLES, %d LEFT OUT
+msg_plugin_installed = PLUGIN %s INSTALLED FROM THE REPO
+msg_plugin_no_manifest = PLUGIN MISSING - NO MANIFEST FROM THE REPO
+msg_plugin_dl_failed = PLUGIN MISSING - DOWNLOAD FAILED
+msg_plugin_write_failed = PLUGIN MISSING - CANNOT WRITE THE FILE
+msg_on_tv_unknown = %s ON - TV UNKNOWN, 15 S COUNTDOWN APPLIES
+msg_saved = %s: 120 HZ %s, %s - SAVED
+msg_cap_saved = %s: %s - SAVED
+msg_write_failed = WRITE FAILED FOR %s
+msg_no_preset = NO PRESET FOR %s
+msg_offline_no_preset = OFFLINE - NO PRESET FOR %s
+msg_preset_tv_unknown = %s: PRESET ON - TV UNKNOWN, 15 S COUNTDOWN
+msg_preset_saved = %s: PRESET 120 HZ %s, %s - SAVED
+msg_app_staged = APP %s IN /DATA/PKG - INSTALL IT FROM PACKAGE INSTALLER
+word_on = ON
+word_off = OFF
+
+# --- update download and result ---------------------------------------------
+dl_plugin = DOWNLOADING PLUGIN
+dl_app = DOWNLOADING APP
+dl_count = %s  %ld / %ld KB
+dl_saving = SAVING APP TO /DATA/PKG
+res_plugin_dl_failed = PLUGIN DOWNLOAD FAILED - NOTHING CHANGED
+res_plugin_write_failed = COULD NOT WRITE THE PLUGIN FILE
+res_app_dl_failed = PLUGIN UPDATED - APP DOWNLOAD FAILED
+res_app_write_failed = PLUGIN UPDATED - CANNOT WRITE /DATA/PKG
+res_done = PLUGIN UPDATED - APP IN /DATA/PKG
+res_done_note = CLOSE THE APP, THEN INSTALL THE NEW APP\nSETTINGS > PACKAGE INSTALLER

@@ -14,6 +14,7 @@
 #include "config.h"
 #include "goldhen.h"
 #include "icon.h"
+#include "lang.h"
 #include "log.h"
 #include "net.h"
 #include "remote.h"
@@ -338,7 +339,7 @@ static void upd_progress(long got, long total, void *arg)
 	char  line[64];
 	int   pct = total > 0 ? (int)((got * 100) / total) : 0;
 
-	snprintf(line, sizeof(line), "%s  %ld / %ld KB", u->what, got / 1024,
+	snprintf(line, sizeof(line), tr(STR_DL_COUNT), u->what, got / 1024,
 	         total > 0 ? total / 1024 : 0);
 	upd_show(u, pct, line);
 }
@@ -503,8 +504,8 @@ static int prx_install(Upd *u, const RemoteBuild *b)
 	char                     tmp[128];
 	int                      had, r;
 
-	u->what = "DOWNLOADING PLUGIN";
-	upd_show(u, 0, "DOWNLOADING PLUGIN");
+	u->what = tr(STR_DL_PLUGIN);
+	upd_show(u, 0, tr(STR_DL_PLUGIN));
 	snprintf(tmp, sizeof(tmp), CFG_DIR "/hz120.new");
 	if (remote_download(b->prx, b->prx_size, b->prx_sha, tmp, upd_progress, u) != NET_OK)
 		return -1;
@@ -552,8 +553,8 @@ static int update_install(Upd *u, const RemoteBuild *b, Outcome *o)
 
 	r = prx_install(u, b);
 	if (r != 0) {
-		outcome_fail(o, r == -1 ? "PLUGIN DOWNLOAD FAILED - NOTHING CHANGED"
-		                        : "COULD NOT WRITE THE PLUGIN FILE");
+		outcome_fail(o, r == -1 ? tr(STR_RES_PLUGIN_DL_FAILED)
+		                        : tr(STR_RES_PLUGIN_WRITE_FAILED));
 		return -1;
 	}
 	LOGI("plugin updated to %s (%s, mode 0%03o)", b->ver, HZ_PRX, (unsigned)FILE_MODE_PRX);
@@ -563,14 +564,14 @@ static int update_install(Upd *u, const RemoteBuild *b, Outcome *o)
 	 * paragraph above has what sceAppInstUtilAppInstallPkg() did to it. */
 	snprintf(tmp, sizeof(tmp), CFG_DIR "/update.pkg");
 	snprintf(pkg, sizeof(pkg), PKG_DIR "/" PKG_FILE);
-	u->what = "DOWNLOADING APP";
-	upd_show(u, 0, "DOWNLOADING APP");
+	u->what = tr(STR_DL_APP);
+	upd_show(u, 0, tr(STR_DL_APP));
 	if (remote_download(b->pkg, b->pkg_size, b->pkg_sha, tmp, upd_progress, u) != NET_OK) {
-		outcome_fail(o, "PLUGIN UPDATED - APP DOWNLOAD FAILED");
+		outcome_fail(o, tr(STR_RES_APP_DL_FAILED));
 		return -1;
 	}
 
-	upd_show(u, 100, "SAVING APP TO /DATA/PKG");
+	upd_show(u, 100, tr(STR_DL_SAVING));
 	had = gh_jailbreak(&jb);
 	(void)mkdir(PKG_DIR, 0777);
 	r = file_copy(tmp, pkg, 0);   /* 0666 like an FTP upload: the installer reads it */
@@ -579,18 +580,16 @@ static int update_install(Upd *u, const RemoteBuild *b, Outcome *o)
 	remove(tmp);
 	if (r != 0) {
 		LOGE("cannot write %s", pkg);
-		outcome_fail(o, "PLUGIN UPDATED - CANNOT WRITE /DATA/PKG");
+		outcome_fail(o, tr(STR_RES_APP_WRITE_FAILED));
 		return -1;
 	}
 	LOGI("app %s staged at %s (%ld bytes)", b->ver, pkg, b->pkg_size);
 
 	/* the result panel: what was done, then what the user has to do about the
 	 * one half the app cannot do itself (install its own package) */
-	snprintf(o->line, (size_t)o->linen, "PLUGIN UPDATED - APP IN /DATA/PKG");
-	snprintf(o->note, (size_t)o->noten,
-	         "CLOSE THE APP, THEN INSTALL THE NEW APP\nSETTINGS > PACKAGE INSTALLER");
-	snprintf(o->msg, (size_t)o->msgn,
-	         "APP %s IN /DATA/PKG - INSTALL IT FROM PACKAGE INSTALLER", b->ver);
+	snprintf(o->line, (size_t)o->linen, "%s", tr(STR_RES_DONE));
+	snprintf(o->note, (size_t)o->noten, "%s", tr(STR_RES_DONE_NOTE));
+	snprintf(o->msg, (size_t)o->msgn, tr(STR_MSG_APP_STAGED), b->ver);
 	return 0;
 }
 
@@ -643,13 +642,13 @@ int main(void)
 	}
 	LOGI("titles: %d, prx: %d", n, env.prx);
 	if (n < 0) {
-		snprintf(msg, sizeof(msg), "CANNOT LIST TITLES");
+		snprintf(msg, sizeof(msg), "%s", tr(STR_MSG_CANNOT_LIST));
 		n = 0;
 	} else if (dropped > 0) {
 		/* store_load() only counts titles into `dropped` when they did not
 		 * fit: say so, instead of letting the grid look like the whole
 		 * library (it is the one way a game can be installed and not here) */
-		snprintf(msg, sizeof(msg), "LIST FULL: %d TITLES, %d LEFT OUT", n, dropped);
+		snprintf(msg, sizeof(msg), tr(STR_MSG_LIST_FULL), n, dropped);
 	}
 	/* the app offers five caps (off / 30 / 40 / 60 / 120): an ini written by
 	 * hand or by an older build may hold any 20..120 - snap it to the nearest
@@ -681,7 +680,7 @@ int main(void)
 		 * is then usable without an FTP client; the message line says so. */
 		if (!env.prx) {
 			if (mr < 0) {
-				snprintf(msg, sizeof(msg), "PLUGIN MISSING - NO MANIFEST FROM THE REPO");
+				snprintf(msg, sizeof(msg), "%s", tr(STR_MSG_PLUGIN_NO_MANIFEST));
 			} else {
 				Upd u = { g_fb, &env, updb.ver, &index, &flip_arg, "" };
 				int r = prx_install(&u, &updb);
@@ -690,12 +689,13 @@ int main(void)
 					env.prx = 1;
 					LOGI("plugin installed from %s (%s, mode 0%03o)", updb.ver,
 					     HZ_PRX, (unsigned)FILE_MODE_PRX);
-					snprintf(msg, sizeof(msg), "PLUGIN %s INSTALLED FROM THE REPO",
+					snprintf(msg, sizeof(msg), tr(STR_MSG_PLUGIN_INSTALLED),
 					         updb.ver);
 				} else if (r == -1) {
-					snprintf(msg, sizeof(msg), "PLUGIN MISSING - DOWNLOAD FAILED");
+					snprintf(msg, sizeof(msg), "%s", tr(STR_MSG_PLUGIN_DL_FAILED));
 				} else {
-					snprintf(msg, sizeof(msg), "PLUGIN MISSING - CANNOT WRITE THE FILE");
+					snprintf(msg, sizeof(msg), "%s",
+					         tr(STR_MSG_PLUGIN_WRITE_FAILED));
 				}
 			}
 			dirty = 1;
@@ -815,20 +815,18 @@ int main(void)
 					t->trust = env.has_edid ? env.edid : 0;
 				if (apply_title(t) == 0) {
 					if (t->hz120 && t->trust == 0)
-						snprintf(msg, sizeof(msg),
-						         "%s ON - TV UNKNOWN, 15 S COUNTDOWN APPLIES",
+						snprintf(msg, sizeof(msg), tr(STR_MSG_ON_TV_UNKNOWN),
 						         t->tid);
 					else
-						snprintf(msg, sizeof(msg),
-						         "%s: 120 HZ %s, %s - SAVED", t->tid,
-						         t->hz120 ? "ON" : "OFF",
+						snprintf(msg, sizeof(msg), tr(STR_MSG_SAVED), t->tid,
+						         t->hz120 ? tr(STR_WORD_ON) : tr(STR_WORD_OFF),
 						         ui_cap_label(t->cap));
 				} else {
 					/* nothing reached the disk - the card must not show a
 					 * state that a reboot would not bring back */
 					t->hz120 = was_hz120;
 					t->trust = was_trust;
-					snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);
+					snprintf(msg, sizeof(msg), tr(STR_MSG_WRITE_FAILED), t->tid);
 				}
 				preset_mark(t, &env);
 				dirty = 1;
@@ -841,11 +839,11 @@ int main(void)
 				t->cap = (press & ORBIS_PAD_BUTTON_R1) ? ui_cap_next(t->cap)
 				                                       : ui_cap_prev(t->cap);
 				if (apply_title(t) == 0)
-					snprintf(msg, sizeof(msg), "%s: %s - SAVED",
+					snprintf(msg, sizeof(msg), tr(STR_MSG_CAP_SAVED),
 					         t->tid, ui_cap_label(t->cap));
 				else {
 					t->cap = was_cap;
-					snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);
+					snprintf(msg, sizeof(msg), tr(STR_MSG_WRITE_FAILED), t->tid);
 				}
 				preset_mark(t, &env);
 				dirty = 1;
@@ -860,9 +858,10 @@ int main(void)
 
 				if (r != NET_OK) {
 					if (r == NET_ERR_STATUS)
-						snprintf(msg, sizeof(msg), "NO PRESET FOR %s", t->tid);
+						snprintf(msg, sizeof(msg), tr(STR_MSG_NO_PRESET), t->tid);
 					else
-						snprintf(msg, sizeof(msg), "OFFLINE - NO PRESET FOR %s", t->tid);
+						snprintf(msg, sizeof(msg), tr(STR_MSG_OFFLINE_NO_PRESET),
+						         t->tid);
 				} else {
 					int      was_hz120 = t->hz120, was_cap = t->cap;
 					uint32_t was_trust = t->trust;
@@ -874,17 +873,17 @@ int main(void)
 						remote_index_remember(t->tid, t->hz120, t->cap);
 						if (t->hz120 && t->trust == 0)
 							snprintf(msg, sizeof(msg),
-							         "%s: PRESET ON - TV UNKNOWN, 15 S COUNTDOWN",
-							         t->tid);
+							         tr(STR_MSG_PRESET_TV_UNKNOWN), t->tid);
 						else
-							snprintf(msg, sizeof(msg),
-							         "%s: PRESET 120 HZ %s, %s - SAVED", t->tid,
-							         t->hz120 ? "ON" : "OFF", ui_cap_label(t->cap));
+							snprintf(msg, sizeof(msg), tr(STR_MSG_PRESET_SAVED),
+							         t->tid,
+							         t->hz120 ? tr(STR_WORD_ON) : tr(STR_WORD_OFF),
+							         ui_cap_label(t->cap));
 					} else {
 						t->hz120 = was_hz120;
 						t->cap = was_cap;
 						t->trust = was_trust;
-						snprintf(msg, sizeof(msg), "WRITE FAILED FOR %s", t->tid);
+						snprintf(msg, sizeof(msg), tr(STR_MSG_WRITE_FAILED), t->tid);
 					}
 					preset_mark(t, &env);
 				}

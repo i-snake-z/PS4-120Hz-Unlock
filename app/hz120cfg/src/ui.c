@@ -5,10 +5,16 @@
 #include "font.h"
 #include "gfx.h"
 #include "icon.h"
+#include "lang.h"
 #include "padart.h"
 #include "ui.h"
 
 /* ---------------------------------------------------------------- text --- */
+
+/* Every string this file draws comes from the table in lang.c: tr(STR_...) is
+ * the text in the console's language, English when the translation leaves the
+ * key out. Numbers, title ids, "PS4", "120 HZ" and the like are not in the
+ * table - they read the same everywhere. */
 
 /* ----------------------------------------------------------- the cap --- */
 /*
@@ -21,9 +27,6 @@
  * what a press of L1 / R1 steps from.
  */
 const int ui_cap_cycle[UI_CAP_COUNT] = { 0, 30, 40, 60, 120 };
-static const char *const k_cap_label[UI_CAP_COUNT] = {
-	"CAP OFF", "CAP 30 FPS", "CAP 40 FPS", "CAP 60 FPS", "CAP 120 FPS"
-};
 
 int ui_cap_index(int cap)
 {
@@ -52,7 +55,13 @@ int ui_cap_prev(int cap)
 
 const char *ui_cap_label(int cap)
 {
-	return k_cap_label[ui_cap_index(cap)];
+	static char buf[24];            /* shared: valid until the next call */
+	int         i = ui_cap_index(cap);
+
+	if (i == 0)
+		return tr(STR_CAP_OFF);
+	snprintf(buf, sizeof(buf), tr(STR_CAP_FPS), ui_cap_cycle[i]);
+	return buf;
 }
 
 /* Cap-ink centre per size, in rows from the top of the cell: ('A' ink top +
@@ -307,10 +316,10 @@ static void draw_card(uint8_t *fb, const Title *t, int x, int y, int selected, c
 		int py = y + TILE_TID_Y + dy + k_cap_mid[FONT_S] - TILE_TAG_H / 2;
 		int px = tx + gfx_text_w(FONT_S, t->tid) + 10;
 		int avail = tx + TILE_TEXT_W - px;
-		const char *word = t->preset == 1 ? "PRESET" : "PRESET OK";
+		const char *word = t->preset == 1 ? tr(STR_TAG_PRESET) : tr(STR_TAG_PRESET_OK);
 
 		if (gfx_text_w(FONT_XS, word) + 2 * TILE_TAG_PAD > avail && t->preset == 2)
-			word = "PRESET";
+			word = tr(STR_TAG_PRESET);
 		if (gfx_text_w(FONT_XS, word) + 2 * TILE_TAG_PAD <= avail) {
 			if (t->preset == 1)
 				draw_tag(fb, px, py, word, COL_TEAL, COL_TEAL_TX, top);
@@ -321,16 +330,18 @@ static void draw_card(uint8_t *fb, const Title *t, int x, int y, int selected, c
 
 	/* state line 1: the 120 Hz switch and whether trust= names this display */
 	if (t->hz120) {
-		int ex = gfx_text(fb, tx, y + TILE_STATE1_Y + dy, FONT_SB, "120 HZ ON", COL_TEAL_TX);
+		int ex = gfx_text(fb, tx, y + TILE_STATE1_Y + dy, FONT_SB, tr(STR_ST_120_ON),
+		                  COL_TEAL_TX);
 
 		if (t->trust == 0)
-			gfx_text(fb, ex + 12, y + TILE_STATE1_Y + dy, FONT_SB, "NO TRUST", COL_YELLOW_TX);
+			gfx_text(fb, ex + 12, y + TILE_STATE1_Y + dy, FONT_SB, tr(STR_ST_NO_TRUST),
+			         COL_YELLOW_TX);
 		else if (e->has_edid)
 			gfx_text(fb, ex + 12, y + TILE_STATE1_Y + dy, FONT_SB,
-			         t->trust == e->edid ? "THIS TV" : "OTHER TV",
+			         t->trust == e->edid ? tr(STR_ST_THIS_TV) : tr(STR_ST_OTHER_TV),
 			         t->trust == e->edid ? COL_DIM : COL_YELLOW_TX);
 	} else {
-		gfx_text(fb, tx, y + TILE_STATE1_Y + dy, FONT_SB, "120 HZ OFF", COL_DIM);
+		gfx_text(fb, tx, y + TILE_STATE1_Y + dy, FONT_SB, tr(STR_ST_120_OFF), COL_DIM);
 	}
 
 	/* state line 2: the flip-rate cap - the fps it holds the title to, or off */
@@ -344,7 +355,7 @@ static void draw_card(uint8_t *fb, const Title *t, int x, int y, int selected, c
  * video mode, the TV's EDID fingerprint, the plugin and GoldHEN. */
 static void draw_header(uint8_t *fb, const Env *e)
 {
-	char line[64];
+	char line[64], app[48];
 	uint32_t bg = bg_col(LAY_HEAD_Y + LAY_HEAD_H / 2);
 	int  cy = LAY_HEAD_Y + LAY_HEAD_H / 2;
 	int  chip_y = cy - CHIP_H / 2;
@@ -352,25 +363,30 @@ static void draw_header(uint8_t *fb, const Env *e)
 	int  px, mode_good = e->hz >= 120;
 
 	px = gfx_text(fb, LAY_MARGIN_X, cap_y(cy, FONT_L), FONT_L, "PS4", COL_TEAL_TX);
-	gfx_text(fb, px, cap_y(cy, FONT_L), FONT_L, " 120HZ UNLOCK", COL_TEXT);
+	snprintf(app, sizeof(app), " %s", tr(STR_HDR_APP));
+	gfx_text(fb, px, cap_y(cy, FONT_L), FONT_L, app, COL_TEXT);
 
 	if (e->prx)
-		x = draw_chip(fb, x, chip_y, "PLUGIN OK", COL_TEAL, COL_TEAL_TX, bg) - CHIP_GAP;
+		x = draw_chip(fb, x, chip_y, tr(STR_CHIP_PLUGIN_OK), COL_TEAL, COL_TEAL_TX, bg)
+		    - CHIP_GAP;
 	else
-		x = draw_chip(fb, x, chip_y, "PLUGIN MISSING", COL_RED, COL_RED_TX, bg) - CHIP_GAP;
+		x = draw_chip(fb, x, chip_y, tr(STR_CHIP_PLUGIN_MISSING), COL_RED, COL_RED_TX, bg)
+		    - CHIP_GAP;
 	if (e->goldhen == 0)
-		x = draw_chip(fb, x, chip_y, "NO GOLDHEN", COL_RED, COL_RED_TX, bg) - CHIP_GAP;
+		x = draw_chip(fb, x, chip_y, tr(STR_CHIP_NO_GOLDHEN), COL_RED, COL_RED_TX, bg)
+		    - CHIP_GAP;
 	/* a newer build in build/latest.txt (remote.c): yellow, because it is a
 	 * thing worth a look, not an error - it stays after the prompt is declined */
 	if (e->upd[0] != 0) {
-		snprintf(line, sizeof(line), "UPDATE %s", e->upd);
+		snprintf(line, sizeof(line), tr(STR_CHIP_UPDATE), e->upd);
 		x = draw_chip(fb, x, chip_y, line, COL_YELLOW, COL_YELLOW_TX, bg) - CHIP_GAP;
 	}
 	if (e->has_edid) {
-		snprintf(line, sizeof(line), "TV 0X%08X", e->edid);
+		snprintf(line, sizeof(line), tr(STR_CHIP_TV), e->edid);
 		x = draw_chip(fb, x, chip_y, line, COL_ACCENT, COL_ACCENT_TX, bg) - CHIP_GAP;
 	} else {
-		x = draw_chip(fb, x, chip_y, "TV UNKNOWN", COL_YELLOW, COL_YELLOW_TX, bg) - CHIP_GAP;
+		x = draw_chip(fb, x, chip_y, tr(STR_CHIP_TV_UNKNOWN), COL_YELLOW,
+		              COL_YELLOW_TX, bg) - CHIP_GAP;
 	}
 	snprintf(line, sizeof(line), "%uX%u @ %u HZ", (unsigned)e->w, (unsigned)e->h,
 	         (unsigned)e->hz);
@@ -381,15 +397,15 @@ static void draw_header(uint8_t *fb, const Env *e)
 /* "GAMES  [n FOUND]" on the left, the card-state legend on the right. */
 static void draw_section(uint8_t *fb, int n)
 {
-	static const char *const k_leg[3] = { "OFF", "OTHER TV", "120 HZ" };
-	static const uint32_t    k_col[3] = { COL_OFF, COL_WARN, COL_GOOD };
+	static const int      k_leg[3] = { STR_LEG_OFF, STR_LEG_OTHER_TV, STR_LEG_120 };
+	static const uint32_t k_col[3] = { COL_OFF, COL_WARN, COL_GOOD };
 	char badge[32];
 	int  cy = LAY_SEC_Y + 32;      /* cap centre of FONT_L below the cell top    */
 	int  x, pw, px, py, i;
 
-	x = gfx_text(fb, LAY_MARGIN_X, LAY_SEC_Y, FONT_L, "GAMES", COL_TEXT);
+	x = gfx_text(fb, LAY_MARGIN_X, LAY_SEC_Y, FONT_L, tr(STR_SEC_GAMES), COL_TEXT);
 
-	snprintf(badge, sizeof(badge), "%d FOUND", n);
+	snprintf(badge, sizeof(badge), tr(STR_SEC_FOUND), n);
 	pw = gfx_text_w(FONT_SB, badge) + 36;
 	px = x + 24;
 	py = cy - PILL_H / 2;
@@ -399,9 +415,10 @@ static void draw_section(uint8_t *fb, int n)
 
 	x = FB_WIDTH - LAY_MARGIN_X;
 	for (i = 0; i < 3; i++) {
-		int tw = gfx_text_w(FONT_XS, k_leg[i]);
+		const char *leg = tr(k_leg[i]);
+		int         tw = gfx_text_w(FONT_XS, leg);
 
-		gfx_text(fb, x - tw, cap_y(cy, FONT_XS), FONT_XS, k_leg[i],
+		gfx_text(fb, x - tw, cap_y(cy, FONT_XS), FONT_XS, leg,
 		         gfx_mix(k_col[i], COL_TEXT, 140));
 		x -= tw + 8 + 10;
 		gfx_circle(fb, x + 5, cy, 5, k_col[i]);
@@ -447,7 +464,7 @@ static void draw_status(uint8_t *fb, const char *msg, int n, int sel)
 		}
 	}
 
-	snprintf(line, sizeof(line), "PAGE %d / %d", page + 1, npages);
+	snprintf(line, sizeof(line), tr(STR_PAGE_LABEL), page + 1, npages);
 	gfx_text_r(fb, FB_WIDTH - LAY_MARGIN_X, y, FONT_S, line, COL_DIM);
 }
 
@@ -480,7 +497,7 @@ static void draw_footer(uint8_t *fb)
 	/* X: enable / disable the selected title */
 	c = x0 + cell / 2;
 	draw_pad(fb, PAD_X, c, cy);
-	gfx_text_c(fb, c, ly, FONT_SB, "ENABLE / DISABLE", COL_TEXT);
+	gfx_text_c(fb, c, ly, FONT_SB, tr(STR_HINT_ENABLE), COL_TEXT);
 
 	/* L1 / R1: step the flip-rate cap down / up the offered values */
 	c = x0 + cell + cell / 2;
@@ -491,23 +508,23 @@ static void draw_footer(uint8_t *fb)
 		draw_pad(fb, PAD_L1, px + l1->w / 2, cy);
 		draw_pad(fb, PAD_R1, px + l1->w + PAD_GAP + r1->w / 2, cy);
 	}
-	gfx_text_c(fb, c, ly, FONT_SB, "CAP LOWER / HIGHER", COL_TEXT);
+	gfx_text_c(fb, c, ly, FONT_SB, tr(STR_HINT_CAP), COL_TEXT);
 
 	/* triangle: fetch and apply the repo's recommended settings for the
 	 * selected title (games/<TID>/<TID>.ini, remote.c and main.c) */
 	c = x0 + 2 * cell + cell / 2;
 	draw_pad(fb, PAD_TRIANGLE, c, cy);
-	gfx_text_c(fb, c, ly, FONT_SB, "GET PRESET", COL_TEXT);
+	gfx_text_c(fb, c, ly, FONT_SB, tr(STR_HINT_PRESET), COL_TEXT);
 
 	/* d-pad: move the cursor */
 	c = x0 + 3 * cell + cell / 2;
 	draw_pad(fb, PAD_DPAD, c, cy);
-	gfx_text_c(fb, c, ly, FONT_SB, "MOVE", COL_TEXT);
+	gfx_text_c(fb, c, ly, FONT_SB, tr(STR_HINT_MOVE), COL_TEXT);
 
 	/* O: leave the app */
 	c = x0 + 4 * cell + cell / 2;
 	draw_pad(fb, PAD_O, c, cy);
-	gfx_text_c(fb, c, ly, FONT_SB, "EXIT", COL_TEXT);
+	gfx_text_c(fb, c, ly, FONT_SB, tr(STR_HINT_EXIT), COL_TEXT);
 }
 
 /* ----------------------------------------------------------------- api --- */
@@ -522,7 +539,7 @@ void ui_draw(uint8_t *fb, const Title *list, int n, int sel, const Env *e, const
 
 	if (n <= 0) {
 		gfx_text_c(fb, FB_WIDTH / 2, cap_y((LAY_GRID_Y + LAY_MSG_Y) / 2, FONT_L),
-		           FONT_L, "NO TITLES FOUND", COL_WARN);
+		           FONT_L, tr(STR_NO_TITLES), COL_WARN);
 	} else {
 		page = sel / LAY_PAGE;
 		first = page * LAY_PAGE;
@@ -602,16 +619,16 @@ void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int p
 
 	if (state != UI_UPD_RESULT) {
 		/* the offer, and the same panel while the bytes are coming in */
-		gfx_text_c(fb, cx, y + 34, FONT_L, "UPDATE AVAILABLE", COL_TEAL_TX);
-		snprintf(buf, sizeof(buf), "THIS BUILD %s   ->   %s", APP_VERSION, ver);
+		gfx_text_c(fb, cx, y + 34, FONT_L, tr(STR_UPD_AVAILABLE), COL_TEAL_TX);
+		snprintf(buf, sizeof(buf), tr(STR_UPD_BUILD), APP_VERSION, ver);
 		gfx_text_c(fb, cx, y + 98, FONT_M, buf, COL_TEXT);
-		gfx_text_c(fb, cx, y + 152, FONT_SB, "PLUGIN hz120.prx  +  APP .pkg", COL_DIM);
+		gfx_text_c(fb, cx, y + 152, FONT_SB, tr(STR_UPD_FILES), COL_DIM);
 	}
 
 	if (state == UI_UPD_OFFER) {
-		draw_choice(fb, cx, y + 266, PAD_X, "UPDATE NOW", PAD_O, "NOT NOW", COL_TEXT);
-		gfx_text_c(fb, cx, y + 326, FONT_XS, "FROM THE REPO - SHA256 CHECKED BEFORE INSTALL",
-		           COL_DIM);
+		draw_choice(fb, cx, y + 266, PAD_X, tr(STR_UPD_NOW), PAD_O,
+		            tr(STR_UPD_NOT_NOW), COL_TEXT);
+		gfx_text_c(fb, cx, y + 326, FONT_XS, tr(STR_UPD_SOURCE), COL_DIM);
 	} else if (state == UI_UPD_BUSY) {
 		int bx = cx - 360, bw = 720, by = y + 246, bh = 22, fw;
 
@@ -633,6 +650,7 @@ void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int p
 		if (line != NULL)
 			gfx_text_c(fb, cx, y + 56, FONT_L, line, COL_TEXT);
 		draw_note(fb, cx, y + 158, note);
-		draw_choice(fb, cx, y + 300, PAD_X, "CONTINUE", PAD_O, "EXIT", COL_TEXT);
+		draw_choice(fb, cx, y + 300, PAD_X, tr(STR_UPD_CONTINUE), PAD_O,
+		            tr(STR_HINT_EXIT), COL_TEXT);
 	}
 }
