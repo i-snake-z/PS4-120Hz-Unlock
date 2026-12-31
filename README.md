@@ -459,23 +459,23 @@ app, so **Triangle** applies them straight from the repo - no FTP, no copy.
 
 ## Tested games
 
-| Game | Title ID | Hardware tested on | App setting | Needs first | Result |
-|---|---|---|---|---|---|
-| **Bloodborne** 01.09 | `CUSA03173` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
-| **Call of Duty: Black Ops** 01.08 | `CUSA57547` | PS4 PRO | 120 HZ ON, **CAP 60 FPS** | nothing | cap 120 does not work on this title (the fps counter jumps between 30 and 150, the game stutters); at 60 fps it holds steady on a 120 Hz output and the input lag is lower than on a 60 Hz output |
-| **Cuphead** 01.04 | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Crash Team Racing Nitro-Fueled** 01.21 | `CUSA13795` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | locked at 40 fps on a 120 Hz output |
-| **DARK SOULS III: The Fire Fades Edition** 01.03 | `CUSA07439` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
-| **Dead Cells** 01.51 | `CUSA10484` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Elden Ring** 01.24 | `CUSA18723` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *60 FPS (normal PS4)* + *resolution fix 1080p (PS4 Pro)* patches | mostly locked at 40 fps on a 120 Hz output; for better graphics turn the forced 1080p off on a PS4 Pro - it then runs 30-40 fps, and is smoother than on a 60 Hz output |
-| **God of War Sons of Sparta** 01.01 | `CUSA57767` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | unlocked, runs between 90 and 120 fps on a 120 Hz output |
-| **Hades** 01.03 | `CUSA27387` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Hollow Knight** 01.02 | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Hollow Knight: Silksong** 01.11 | `CUSA39420` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps|
-| **Minecraft** 03.43 | `CUSA00265` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | 60-80 fps in game and 120 fps in the menus on a 120 Hz output |
-| **Red Dead Redemption** 01.03 | `CUSA36843` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *60 FPS* + *1080p (Pro)* patches | locked at 40 fps on a 120 Hz output; 120 Hz alone (cap 60) feels smoother than a 60 Hz output, frame drops are less obvious at 120 Hz |
-| **Red Dead Redemption 2** 01.29 | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output |
-| **Sekiro: Shadows Die Twice** 01.00 | `CUSA12047` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
+| Game | Title ID | Hardware tested on | App setting | Needs first | Result | Preset created by |
+|---|---|---|---|---|---|---|
+| **Bloodborne** 01.09 | `CUSA03173` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output | i-snake-z |
+| **Call of Duty: Black Ops** 01.08 | `CUSA57547` | PS4 PRO | 120 HZ ON, **CAP 60 FPS** | nothing | cap 120 does not work on this title (the fps counter jumps between 30 and 150, the game stutters); at 60 fps it holds steady on a 120 Hz output and the input lag is lower than on a 60 Hz output | i-snake-z |
+| **Cuphead** 01.04 | `CUSA20499` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps | i-snake-z |
+| **Crash Team Racing Nitro-Fueled** 01.21 | `CUSA13795` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | locked at 40 fps on a 120 Hz output | i-snake-z |
+| **DARK SOULS III: The Fire Fades Edition** 01.03 | `CUSA07439` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother | i-snake-z |
+| **Dead Cells** 01.51 | `CUSA10484` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps | i-snake-z |
+| **Elden Ring** 01.24 | `CUSA18723` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *60 FPS (normal PS4)* + *resolution fix 1080p (PS4 Pro)* patches | mostly locked at 40 fps on a 120 Hz output; for better graphics turn the forced 1080p off on a PS4 Pro - it then runs 30-40 fps, and is smoother than on a 60 Hz output | i-snake-z |
+| **God of War Sons of Sparta** 01.01 | `CUSA57767` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | unlocked, runs between 90 and 120 fps on a 120 Hz output | i-snake-z |
+| **Hades** 01.03 | `CUSA27387` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps | i-snake-z |
+| **Hollow Knight** 01.02 | `CUSA13632` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps | i-snake-z |
+| **Hollow Knight: Silksong** 01.11 | `CUSA39420` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | runs at normal speed on a 120 Hz output with 120 fps | i-snake-z |
+| **Minecraft** 03.43 | `CUSA00265` | PS4 PRO | 120 HZ ON, **CAP 120 FPS** | nothing | 60-80 fps in game and 120 fps in the menus on a 120 Hz output | i-snake-z |
+| **Red Dead Redemption** 01.03 | `CUSA36843` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *60 FPS* + *1080p (Pro)* patches | locked at 40 fps on a 120 Hz output; 120 Hz alone (cap 60) feels smoother than a 60 Hz output, frame drops are less obvious at 120 Hz | i-snake-z |
+| **Red Dead Redemption 2** 01.29 | `CUSA03041` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | GoldHEN's *Unlock FPS* patch | locked at 40 fps on a 120 Hz output | i-snake-z |
+| **Sekiro: Shadows Die Twice** 01.00 | `CUSA12047` | PS4 PRO | 120 HZ ON, **CAP 40 FPS** | nothing | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother | i-snake-z |
 
 The number after a title is the game version (`APP_VER` of the installed title)
 the row was measured on - the same number GoldHEN's app info shows. A title
@@ -483,9 +483,13 @@ that behaves differently after an update is worth re-checking: the cap is a
 setting of the display, not of the game, but a title's own frame pacing can
 change between versions.
 
+**Preset created by** is who worked out and measured the `.ini` of that row: the
+GitHub handle of whoever contributed it - `i-snake-z` for every row so far.
+
 More games welcome - send the name, its title ID (on the card in the app) and what
-you picked. The files for each of these rows, ready to copy to the console, are
-in [games/](games/README.md).
+you picked, and the row goes in with your handle in that column. The files for
+each of these rows, ready to copy to the console, are in
+[games/](games/README.md).
 
 ---
 
