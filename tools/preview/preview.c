@@ -356,5 +356,21 @@ int preview_main(void)
 	write_ppm("logs/preview7.ppm");
 	env.upd[0] = 0;
 
+	/* the GoldHEN patch prompt (main.c's patch_flow): ui_draw_prompt() is the
+	 * same glass panel as the update prompt, with the patch named on its own
+	 * line and the two answers the flow gives - the patch is on the console
+	 * but off, the patch has to come from the repo first, and the busy panel
+	 * of the download (no buttons, the same frame the fetch runs in). */
+	snprintf(msg, sizeof(msg), tr(STR_PATCH_LINE_NAME), "Unlock FPS");
+	ui_draw_prompt((uint8_t *)g_fb, &env, tr(STR_PATCH_TITLE), msg,
+	               tr(STR_PATCH_LINE_OFF), tr(STR_PATCH_YES_ON), tr(STR_PATCH_NOT_NOW));
+	write_ppm("logs/preview8.ppm");
+	ui_draw_prompt((uint8_t *)g_fb, &env, tr(STR_PATCH_TITLE), msg,
+	               tr(STR_PATCH_LINE_DL), tr(STR_PATCH_YES_DL), tr(STR_PATCH_NOT_NOW));
+	write_ppm("logs/preview9.ppm");
+	ui_draw_prompt((uint8_t *)g_fb, &env, tr(STR_PATCH_TITLE), msg,
+	               tr(STR_PATCH_BUSY), NULL, NULL);
+	write_ppm("logs/preview10.ppm");
+
 	return 0;
 }

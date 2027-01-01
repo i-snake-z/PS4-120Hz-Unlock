@@ -13,6 +13,11 @@ app/hz120cfg/src/lang_tab.c -text
 build/latest.txt  -text
 games/index.txt   -text
 
+# the per-title GoldHEN patch files (games/<TID>/<TID>.xml) are served byte for
+# byte: GoldHEN parses them and the app compares sizes, so no line-ending
+# rewriting either
+games/*/*.xml     -text
+
 # assets
 *.png  binary
 *.jpg  binary

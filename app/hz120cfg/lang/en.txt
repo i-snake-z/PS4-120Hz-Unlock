@@ -63,6 +63,16 @@ upd_not_now = NOT NOW
 upd_source = FROM THE REPO - SHA256 CHECKED BEFORE INSTALL
 upd_continue = CONTINUE
 
+# --- GoldHEN patch panel (a preset's patchname=, goldpatch.c) ---------------
+patch_title = GOLDHEN PATCH
+patch_line_name = PATCH %s
+patch_line_dl = NOT ON THE CONSOLE - DOWNLOAD IT?
+patch_line_off = ON THE CONSOLE BUT OFF - SWITCH IT ON?
+patch_yes_dl = DOWNLOAD + ENABLE
+patch_yes_on = ENABLE NOW
+patch_not_now = NOT NOW
+patch_busy = DOWNLOADING FROM THE REPO
+
 # --- message line, written by main.c ----------------------------------------
 msg_cannot_list = CANNOT LIST TITLES
 msg_list_full = LIST FULL: %d TITLES, %d LEFT OUT
@@ -79,6 +89,11 @@ msg_offline_no_preset = OFFLINE - NO PRESET FOR %s
 msg_preset_tv_unknown = %s: PRESET ON - TV UNKNOWN, 15 S COUNTDOWN
 msg_preset_saved = %s: PRESET 120 HZ %s, %s - SAVED
 msg_app_staged = APP %s IN /DATA/PKG - INSTALL IT FROM PACKAGE INSTALLER
+msg_patch_on = %s: PATCH %s - ENABLED
+msg_patch_skipped = %s: PATCH %s - NOT ENABLED
+msg_patch_no_match = %s: NO PATCH %s FOR THIS VERSION
+msg_patch_dl_failed = %s: PATCH DOWNLOAD FAILED
+msg_patch_write_failed = %s: PATCH WRITE FAILED
 word_on = ON
 word_off = OFF
 

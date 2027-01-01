@@ -51,6 +51,16 @@ upd_not_now = AGORA NÃO
 upd_source = DO REPO - SHA256 VERIFICADO ANTES DE INSTALAR
 upd_continue = CONTINUAR
 
+# patch GoldHEN (patchname= de um ajuste)
+patch_title = PATCH GOLDHEN
+patch_line_name = PATCH %s
+patch_line_dl = NÃO ESTÁ NO CONSOLE - BAIXAR AGORA?
+patch_line_off = ESTÁ NO CONSOLE MAS DESLIGADO - ATIVAR?
+patch_yes_dl = BAIXAR + ATIVAR
+patch_yes_on = ATIVAR AGORA
+patch_not_now = AGORA NÃO
+patch_busy = BAIXANDO DO REPO
+
 # mensagens
 msg_cannot_list = NÃO FOI POSSÍVEL LISTAR OS JOGOS
 msg_list_full = LISTA CHEIA: %d JOGOS, %d DE FORA
@@ -67,6 +77,11 @@ msg_offline_no_preset = OFFLINE - SEM AJUSTE PARA %s
 msg_preset_tv_unknown = %s: AJUSTE SIM - TV DESCONHECIDA, 15 S
 msg_preset_saved = %s: AJUSTE 120 HZ %s, %s - SALVO
 msg_app_staged = APP %s EM /DATA/PKG - INSTALE NO INSTALADOR DE PACOTES
+msg_patch_on = %s: PATCH %s - ATIVADO
+msg_patch_skipped = %s: PATCH %s - NÃO ATIVADO
+msg_patch_no_match = %s: SEM PATCH %s PARA ESTA VERSÃO
+msg_patch_dl_failed = %s: FALHA AO BAIXAR O PATCH
+msg_patch_write_failed = %s: NÃO FOI POSSÍVEL GRAVAR O PATCH
 word_on = SIM
 word_off = NÃO
 

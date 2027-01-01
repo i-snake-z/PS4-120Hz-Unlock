@@ -89,6 +89,14 @@ WIDTH = {
     'upd_not_now':          ('sb', 360),
     'upd_continue':         ('sb', 360),
     'upd_source':           ('xs', PANEL),
+    'patch_title':          ('l', PANEL),
+    'patch_line_name':      ('sb', PANEL),
+    'patch_line_dl':        ('sb', PANEL),
+    'patch_line_off':       ('sb', PANEL),
+    'patch_busy':           ('sb', PANEL),
+    'patch_yes_dl':         ('sb', 360),   # the panel's two-button row: see check()
+    'patch_yes_on':         ('sb', 360),
+    'patch_not_now':        ('sb', 360),
     'dl_count':             ('sb', 520),
     'res_plugin_dl_failed': ('l', PANEL),
     'res_plugin_write_failed': ('l', PANEL),
@@ -103,7 +111,9 @@ for _k in ('msg_cannot_list', 'msg_list_full', 'msg_plugin_installed',
            'msg_plugin_write_failed', 'msg_on_tv_unknown', 'msg_saved',
            'msg_cap_saved', 'msg_write_failed', 'msg_no_preset',
            'msg_offline_no_preset', 'msg_preset_tv_unknown',
-           'msg_preset_saved', 'msg_app_staged'):
+           'msg_preset_saved', 'msg_app_staged', 'msg_patch_on',
+           'msg_patch_skipped', 'msg_patch_no_match', 'msg_patch_dl_failed',
+           'msg_patch_write_failed'):
     WIDTH[_k] = ('s', MSG_LINE)
 
 # What the %s / %d arguments really are: the widest string each format is ever
@@ -123,6 +133,10 @@ PER_KEY = {
     'msg_saved': ['CUSA03041', 'ON', 'CAP 120 FPS'],
     'msg_cap_saved': ['CUSA03041', 'CAP 120 FPS'],
     'msg_preset_saved': ['CUSA03041', 'ON', 'CAP 120 FPS'],
+    'patch_line_name': ['60 FPS (With Deltatime)'],
+    'msg_patch_on': ['CUSA03041', '60 FPS (With Deltatime)'],
+    'msg_patch_skipped': ['CUSA03041', '60 FPS (With Deltatime)'],
+    'msg_patch_no_match': ['CUSA03041', '60 FPS (With Deltatime)'],
     'dl_count': ['DOWNLOADING PLUGIN', '9999', '9999'],
 }
 
@@ -295,7 +309,8 @@ def check(tag, tab, lines, master, blocks, adv):
                 errs.append('%s:%d: st_120_on + %s is %d px, the card line holds %d'
                             % (src, lines[k], k, w, CARD_LINE))
     # the two-button rows of the update panel: pair + 96 px gap inside 940
-    for a, b in (('upd_now', 'upd_not_now'), ('upd_continue', 'hint_exit')):
+    for a, b in (('upd_now', 'upd_not_now'), ('upd_continue', 'hint_exit'),
+                 ('patch_yes_dl', 'patch_not_now'), ('patch_yes_on', 'patch_not_now')):
         if a in tab and b in tab:
             w = text_w(blocks, adv, 'sb', tab[a]) + 96 + \
                 text_w(blocks, adv, 'sb', tab[b])

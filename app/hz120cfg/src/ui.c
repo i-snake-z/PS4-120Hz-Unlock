@@ -654,3 +654,33 @@ void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int p
 		            tr(STR_HINT_EXIT), COL_TEXT);
 	}
 }
+
+/* --------------------------------------------------------------- prompt --- */
+
+void ui_draw_prompt(uint8_t *fb, const Env *e, const char *title, const char *line,
+                    const char *line2, const char *yes, const char *no)
+{
+	const int pw = 1040, ph = 400;
+	int       x = (FB_WIDTH - pw) / 2, y = 336;
+	int       cx = FB_WIDTH / 2;
+	uint32_t  bg = bg_col(y + ph / 2);
+
+	draw_bg(fb);
+	draw_header(fb, e);
+	gfx_round_rect(fb, x - 6, y - 6, pw + 12, ph + 12, TILE_RADIUS + 6,
+	               gfx_mix(COL_ACCENT_TX, bg, 84));
+	gfx_round_grad_v(fb, x, y, pw, ph, TILE_RADIUS, COL_CARD_SEL_TOP, COL_CARD_SEL_BOT);
+	gfx_round_frame(fb, x, y, pw, ph, TILE_RADIUS, 3, COL_ACCENT_TX);
+	gfx_grad_h(fb, x + 24, y + 2, pw - 48, 3, COL_TEAL, COL_BLUE);
+
+	if (title != NULL)
+		gfx_text_c(fb, cx, y + 34, FONT_L, title, COL_TEAL_TX);
+	/* no buttons = the busy panel (the fetch runs in this frame): the two
+	 * lines sit where the buttons' row would otherwise be empty below them */
+	if (line != NULL)
+		gfx_text_c(fb, cx, y + (yes != NULL ? 124 : 160), FONT_SB, line, COL_TEXT);
+	if (line2 != NULL)
+		gfx_text_c(fb, cx, y + (yes != NULL ? 174 : 214), FONT_SB, line2, COL_ACCENT_TX);
+	if (yes != NULL && no != NULL)
+		draw_choice(fb, cx, y + 300, PAD_X, yes, PAD_O, no, COL_TEXT);
+}

@@ -234,6 +234,28 @@ them, so the panel can be judged without a console. The header keeps the yellow
 
 ---
 
+## The patch prompt
+
+The second half of a `PRESET` press, when the preset names a GoldHEN patch
+([remote.md](remote.md#the-goldhen-patch-half-gamever-patchname)):
+`ui_draw_prompt()` is the same backdrop, header chips and one 1040x400 glass
+panel, with the heading `GOLDHEN PATCH` in teal (the tail of the string table's
+`patch_*` keys):
+
+| state | panel says |
+|---|---|
+| patch on the console but off | `PATCH Unlock FPS`, `ON THE CONSOLE BUT OFF - SWITCH IT ON?`, `(X) ENABLE NOW  (O) NOT NOW` |
+| patch has to come from the repo | `PATCH Unlock FPS`, `NOT ON THE CONSOLE - DOWNLOAD IT?`, `(X) DOWNLOAD + ENABLE  (O) NOT NOW` |
+| the fetch (`yes == NULL`) | the same two lines and no buttons, the second one `DOWNLOADING FROM THE REPO` - the frame the HTTPS GET runs in, so the screen is not the grid with a dead pad |
+
+`logs/preview8..10_small.png` are those three. The grid's message line reports
+the outcome (`CUSA03041: PATCH Unlock FPS - ENABLED`, `... - NOT ENABLED` for O,
+`CUSA03041: NO PATCH Unlock FPS FOR THIS VERSION`, `... PATCH DOWNLOAD FAILED`,
+`... PATCH WRITE FAILED`); the preset's own `SAVED` line stays the last word
+when the patch was already on and nothing was asked.
+
+---
+
 ## The language
 
 The screens speak the console's own language where there is a table for it:

@@ -50,6 +50,16 @@ upd_not_now = LATER
 upd_source = UIT DE REPO - SHA256 GECONTROLEERD VOOR INSTALLATIE
 upd_continue = DOORGAAN
 
+# GoldHEN-patch (patchname= van een profiel)
+patch_title = GOLDHEN-PATCH
+patch_line_name = PATCH %s
+patch_line_dl = NIET OP DE CONSOLE - DOWNLOADEN?
+patch_line_off = OP DE CONSOLE MAAR UIT - AANZETTEN?
+patch_yes_dl = DOWNLOADEN + AANZETTEN
+patch_yes_on = NU AANZETTEN
+patch_not_now = NIET NU
+patch_busy = DOWNLOADEN UIT DE REPO
+
 # meldingen
 msg_cannot_list = KAN GAMES NIET OPLIJSTEN
 msg_list_full = LIJST VOL: %d GAMES, %d WEGGELATEN
@@ -66,6 +76,11 @@ msg_offline_no_preset = OFFLINE - GEEN PROFIEL VOOR %s
 msg_preset_tv_unknown = %s: PROFIEL AAN - TV ONBEKEND, 15 S
 msg_preset_saved = %s: PROFIEL 120 HZ %s, %s - OPGESLAGEN
 msg_app_staged = APP %s IN /DATA/PKG - INSTALLEER VIA PAKKET-INSTALLER
+msg_patch_on = %s: PATCH %s - AANGEZET
+msg_patch_skipped = %s: PATCH %s - NIET AANGEZET
+msg_patch_no_match = %s: GEEN PATCH %s VOOR DEZE VERSIE
+msg_patch_dl_failed = %s: DOWNLOAD VAN DE PATCH MISLUKT
+msg_patch_write_failed = %s: PATCH NIET SCHRIJFBAAR
 word_on = AAN
 word_off = UIT
 

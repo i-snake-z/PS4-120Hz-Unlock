@@ -50,6 +50,16 @@ upd_not_now = AHORA NO
 upd_source = DEL REPO - SHA256 VERIFICADO ANTES DE INSTALAR
 upd_continue = CONTINUAR
 
+# parche de GoldHEN (patchname= de un ajuste)
+patch_title = PARCHE GOLDHEN
+patch_line_name = PARCHE %s
+patch_line_dl = NO ESTA EN LA CONSOLA - DESCARGARLO?
+patch_line_off = ESTA EN LA CONSOLA PERO APAGADO - ACTIVARLO?
+patch_yes_dl = DESCARGAR + ACTIVAR
+patch_yes_on = ACTIVAR AHORA
+patch_not_now = AHORA NO
+patch_busy = DESCARGANDO DEL REPO
+
 # mensajes
 msg_cannot_list = NO SE PUEDEN LISTAR LOS JUEGOS
 msg_list_full = LISTA LLENA: %d JUEGOS, %d FUERA
@@ -66,6 +76,11 @@ msg_offline_no_preset = SIN CONEXIÓN - SIN AJUSTE PARA %s
 msg_preset_tv_unknown = %s: AJUSTE SÍ - TV DESCONOCIDA, 15 S
 msg_preset_saved = %s: AJUSTE 120 HZ %s, %s - GUARDADO
 msg_app_staged = APP %s EN /DATA/PKG - INSTALAR EN INSTALADOR DE PAQUETES
+msg_patch_on = %s: PARCHE %s - ACTIVADO
+msg_patch_skipped = %s: PARCHE %s - NO ACTIVADO
+msg_patch_no_match = %s: SIN PARCHE %s PARA ESTA VERSION
+msg_patch_dl_failed = %s: DESCARGA DEL PARCHE FALLIDA
+msg_patch_write_failed = %s: NO SE PUDO GRABAR EL PARCHE
 word_on = SÍ
 word_off = NO
 

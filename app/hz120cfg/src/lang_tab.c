@@ -46,6 +46,14 @@ static const char *const k_en[STR_COUNT] = {
 	"NOT NOW", /* upd_not_now */
 	"FROM THE REPO - SHA256 CHECKED BEFORE INSTALL", /* upd_source */
 	"CONTINUE", /* upd_continue */
+	"GOLDHEN PATCH", /* patch_title */
+	"PATCH %s", /* patch_line_name */
+	"NOT ON THE CONSOLE - DOWNLOAD IT?", /* patch_line_dl */
+	"ON THE CONSOLE BUT OFF - SWITCH IT ON?", /* patch_line_off */
+	"DOWNLOAD + ENABLE", /* patch_yes_dl */
+	"ENABLE NOW", /* patch_yes_on */
+	"NOT NOW", /* patch_not_now */
+	"DOWNLOADING FROM THE REPO", /* patch_busy */
 	"CANNOT LIST TITLES", /* msg_cannot_list */
 	"LIST FULL: %d TITLES, %d LEFT OUT", /* msg_list_full */
 	"PLUGIN %s INSTALLED FROM THE REPO", /* msg_plugin_installed */
@@ -61,6 +69,11 @@ static const char *const k_en[STR_COUNT] = {
 	"%s: PRESET ON - TV UNKNOWN, 15 S COUNTDOWN", /* msg_preset_tv_unknown */
 	"%s: PRESET 120 HZ %s, %s - SAVED", /* msg_preset_saved */
 	"APP %s IN /DATA/PKG - INSTALL IT FROM PACKAGE INSTALLER", /* msg_app_staged */
+	"%s: PATCH %s - ENABLED", /* msg_patch_on */
+	"%s: PATCH %s - NOT ENABLED", /* msg_patch_skipped */
+	"%s: NO PATCH %s FOR THIS VERSION", /* msg_patch_no_match */
+	"%s: PATCH DOWNLOAD FAILED", /* msg_patch_dl_failed */
+	"%s: PATCH WRITE FAILED", /* msg_patch_write_failed */
 	"ON", /* word_on */
 	"OFF", /* word_off */
 	"DOWNLOADING PLUGIN", /* dl_plugin */
@@ -111,6 +124,14 @@ static const char *const k_de[STR_COUNT] = {
 	"SPÄTER", /* upd_not_now */
 	"AUS DEM REPO - SHA256 VOR DEM INSTALLIEREN GEPRÜFT", /* upd_source */
 	"WEITER", /* upd_continue */
+	"GOLDHEN-PATCH", /* patch_title */
+	"PATCH %s", /* patch_line_name */
+	"NICHT AUF DER KONSOLE - JETZT LADEN?", /* patch_line_dl */
+	"AUF DER KONSOLE, ABER AUS - JETZT AKTIVIEREN?", /* patch_line_off */
+	"LADEN + AKTIVIEREN", /* patch_yes_dl */
+	"JETZT AKTIVIEREN", /* patch_yes_on */
+	"JETZT NICHT", /* patch_not_now */
+	"WIRD AUS DEM REPO GELADEN", /* patch_busy */
 	"TITEL KÖNNEN NICHT GELISTET WERDEN", /* msg_cannot_list */
 	"LISTE VOLL: %d TITEL, %d FEHLEN", /* msg_list_full */
 	"PLUGIN %s AUS DEM REPO INSTALLIERT", /* msg_plugin_installed */
@@ -126,6 +147,11 @@ static const char *const k_de[STR_COUNT] = {
 	"%s: PROFIL AN - TV UNBEKANNT, 15 S", /* msg_preset_tv_unknown */
 	"%s: PROFIL 120 HZ %s, %s - GESPEICHERT", /* msg_preset_saved */
 	"APP %s IN /DATA/PKG - AUS DEM PAKET-INSTALLER INSTALLIEREN", /* msg_app_staged */
+	"%s: PATCH %s - AKTIVIERT", /* msg_patch_on */
+	"%s: PATCH %s - NICHT AKTIVIERT", /* msg_patch_skipped */
+	"%s: KEIN PATCH %s FÜR DIESE VERSION", /* msg_patch_no_match */
+	"%s: PATCH-DOWNLOAD FEHLGESCHLAGEN", /* msg_patch_dl_failed */
+	"%s: PATCH NICHT SCHREIBBAR", /* msg_patch_write_failed */
 	"AN", /* word_on */
 	"AUS", /* word_off */
 	"PLUGIN WIRD GELADEN", /* dl_plugin */
@@ -176,6 +202,14 @@ static const char *const k_es[STR_COUNT] = {
 	"AHORA NO", /* upd_not_now */
 	"DEL REPO - SHA256 VERIFICADO ANTES DE INSTALAR", /* upd_source */
 	"CONTINUAR", /* upd_continue */
+	"PARCHE GOLDHEN", /* patch_title */
+	"PARCHE %s", /* patch_line_name */
+	"NO ESTA EN LA CONSOLA - DESCARGARLO?", /* patch_line_dl */
+	"ESTA EN LA CONSOLA PERO APAGADO - ACTIVARLO?", /* patch_line_off */
+	"DESCARGAR + ACTIVAR", /* patch_yes_dl */
+	"ACTIVAR AHORA", /* patch_yes_on */
+	"AHORA NO", /* patch_not_now */
+	"DESCARGANDO DEL REPO", /* patch_busy */
 	"NO SE PUEDEN LISTAR LOS JUEGOS", /* msg_cannot_list */
 	"LISTA LLENA: %d JUEGOS, %d FUERA", /* msg_list_full */
 	"PLUGIN %s INSTALADO DEL REPO", /* msg_plugin_installed */
@@ -191,6 +225,11 @@ static const char *const k_es[STR_COUNT] = {
 	"%s: AJUSTE SÍ - TV DESCONOCIDA, 15 S", /* msg_preset_tv_unknown */
 	"%s: AJUSTE 120 HZ %s, %s - GUARDADO", /* msg_preset_saved */
 	"APP %s EN /DATA/PKG - INSTALAR EN INSTALADOR DE PAQUETES", /* msg_app_staged */
+	"%s: PARCHE %s - ACTIVADO", /* msg_patch_on */
+	"%s: PARCHE %s - NO ACTIVADO", /* msg_patch_skipped */
+	"%s: SIN PARCHE %s PARA ESTA VERSION", /* msg_patch_no_match */
+	"%s: DESCARGA DEL PARCHE FALLIDA", /* msg_patch_dl_failed */
+	"%s: NO SE PUDO GRABAR EL PARCHE", /* msg_patch_write_failed */
 	"SÍ", /* word_on */
 	"NO", /* word_off */
 	"DESCARGANDO PLUGIN", /* dl_plugin */
@@ -241,6 +280,14 @@ static const char *const k_fr[STR_COUNT] = {
 	"PLUS TARD", /* upd_not_now */
 	"DEPUIS LE REPO - SHA256 VÉRIFIÉ AVANT INSTALLATION", /* upd_source */
 	"CONTINUER", /* upd_continue */
+	"PATCH GOLDHEN", /* patch_title */
+	"PATCH %s", /* patch_line_name */
+	"ABSENT DE LA CONSOLE - LE TELECHARGER?", /* patch_line_dl */
+	"PRESENT MAIS DESACTIVE - L'ACTIVER?", /* patch_line_off */
+	"TELECHARGER + ACTIVER", /* patch_yes_dl */
+	"ACTIVER", /* patch_yes_on */
+	"PAS MAINTENANT", /* patch_not_now */
+	"TELECHARGEMENT DEPUIS LE REPO", /* patch_busy */
 	"IMPOSSIBLE DE LISTER LES JEUX", /* msg_cannot_list */
 	"LISTE PLEINE: %d JEUX, %d EXCLUS", /* msg_list_full */
 	"PLUGIN %s INSTALLÉ DEPUIS LE REPO", /* msg_plugin_installed */
@@ -256,6 +303,11 @@ static const char *const k_fr[STR_COUNT] = {
 	"%s: PROFIL ON - TV INCONNUE, 15 S", /* msg_preset_tv_unknown */
 	"%s: PROFIL 120 HZ %s, %s - ENREGISTRÉ", /* msg_preset_saved */
 	"APP %s DANS /DATA/PKG - INSTALLER PAR L'INSTALLEUR DE PAQUETS", /* msg_app_staged */
+	"%s: PATCH %s - ACTIVE", /* msg_patch_on */
+	"%s: PATCH %s - NON ACTIVE", /* msg_patch_skipped */
+	"%s: AUCUN PATCH %s POUR CETTE VERSION", /* msg_patch_no_match */
+	"%s: TELECHARGEMENT DU PATCH ECHOUE", /* msg_patch_dl_failed */
+	"%s: PATCH NON ENREGISTRE", /* msg_patch_write_failed */
 	"ON", /* word_on */
 	"OFF", /* word_off */
 	"TÉLÉCHARGEMENT PLUGIN", /* dl_plugin */
@@ -306,6 +358,14 @@ static const char *const k_it[STR_COUNT] = {
 	"NON ORA", /* upd_not_now */
 	"DAL REPO - SHA256 VERIFICATO PRIMA DI INSTALLARE", /* upd_source */
 	"CONTINUA", /* upd_continue */
+	"PATCH GOLDHEN", /* patch_title */
+	"PATCH %s", /* patch_line_name */
+	"NON SULLA CONSOLE - SCARICARLO?", /* patch_line_dl */
+	"SULLA CONSOLE MA SPENTO - ATTIVARLO?", /* patch_line_off */
+	"SCARICA + ATTIVA", /* patch_yes_dl */
+	"ATTIVA ORA", /* patch_yes_on */
+	"NON ORA", /* patch_not_now */
+	"SCARICAMENTO DAL REPO", /* patch_busy */
 	"IMPOSSIBILE ELENCARE I GIOCHI", /* msg_cannot_list */
 	"LISTA PIENA: %d GIOCHI, %d ESCLUSI", /* msg_list_full */
 	"PLUGIN %s INSTALLATO DAL REPO", /* msg_plugin_installed */
@@ -321,6 +381,11 @@ static const char *const k_it[STR_COUNT] = {
 	"%s: PROFILO SÌ - TV SCONOSCIUTO, 15 S", /* msg_preset_tv_unknown */
 	"%s: PROFILO 120 HZ %s, %s - SALVATO", /* msg_preset_saved */
 	"APP %s IN /DATA/PKG - INSTALLA DALL'INSTALLER PACCHETTI", /* msg_app_staged */
+	"%s: PATCH %s - ATTIVATO", /* msg_patch_on */
+	"%s: PATCH %s - NON ATTIVATO", /* msg_patch_skipped */
+	"%s: NESSUN PATCH %s PER QUESTA VERSIONE", /* msg_patch_no_match */
+	"%s: SCARICAMENTO DEL PATCH FALLITO", /* msg_patch_dl_failed */
+	"%s: PATCH NON SCRIVIBILE", /* msg_patch_write_failed */
 	"SÌ", /* word_on */
 	"NO", /* word_off */
 	"DOWNLOAD PLUGIN", /* dl_plugin */
@@ -371,6 +436,14 @@ static const char *const k_nl[STR_COUNT] = {
 	"LATER", /* upd_not_now */
 	"UIT DE REPO - SHA256 GECONTROLEERD VOOR INSTALLATIE", /* upd_source */
 	"DOORGAAN", /* upd_continue */
+	"GOLDHEN-PATCH", /* patch_title */
+	"PATCH %s", /* patch_line_name */
+	"NIET OP DE CONSOLE - DOWNLOADEN?", /* patch_line_dl */
+	"OP DE CONSOLE MAAR UIT - AANZETTEN?", /* patch_line_off */
+	"DOWNLOADEN + AANZETTEN", /* patch_yes_dl */
+	"NU AANZETTEN", /* patch_yes_on */
+	"NIET NU", /* patch_not_now */
+	"DOWNLOADEN UIT DE REPO", /* patch_busy */
 	"KAN GAMES NIET OPLIJSTEN", /* msg_cannot_list */
 	"LIJST VOL: %d GAMES, %d WEGGELATEN", /* msg_list_full */
 	"PLUGIN %s GEÏNSTALLEERD UIT DE REPO", /* msg_plugin_installed */
@@ -386,6 +459,11 @@ static const char *const k_nl[STR_COUNT] = {
 	"%s: PROFIEL AAN - TV ONBEKEND, 15 S", /* msg_preset_tv_unknown */
 	"%s: PROFIEL 120 HZ %s, %s - OPGESLAGEN", /* msg_preset_saved */
 	"APP %s IN /DATA/PKG - INSTALLEER VIA PAKKET-INSTALLER", /* msg_app_staged */
+	"%s: PATCH %s - AANGEZET", /* msg_patch_on */
+	"%s: PATCH %s - NIET AANGEZET", /* msg_patch_skipped */
+	"%s: GEEN PATCH %s VOOR DEZE VERSIE", /* msg_patch_no_match */
+	"%s: DOWNLOAD VAN DE PATCH MISLUKT", /* msg_patch_dl_failed */
+	"%s: PATCH NIET SCHRIJFBAAR", /* msg_patch_write_failed */
 	"AAN", /* word_on */
 	"UIT", /* word_off */
 	"PLUGIN DOWNLOADEN", /* dl_plugin */
@@ -436,6 +514,14 @@ static const char *const k_pt_br[STR_COUNT] = {
 	"AGORA NÃO", /* upd_not_now */
 	"DO REPO - SHA256 VERIFICADO ANTES DE INSTALAR", /* upd_source */
 	"CONTINUAR", /* upd_continue */
+	"PATCH GOLDHEN", /* patch_title */
+	"PATCH %s", /* patch_line_name */
+	"NÃO ESTÁ NO CONSOLE - BAIXAR AGORA?", /* patch_line_dl */
+	"ESTÁ NO CONSOLE MAS DESLIGADO - ATIVAR?", /* patch_line_off */
+	"BAIXAR + ATIVAR", /* patch_yes_dl */
+	"ATIVAR AGORA", /* patch_yes_on */
+	"AGORA NÃO", /* patch_not_now */
+	"BAIXANDO DO REPO", /* patch_busy */
 	"NÃO FOI POSSÍVEL LISTAR OS JOGOS", /* msg_cannot_list */
 	"LISTA CHEIA: %d JOGOS, %d DE FORA", /* msg_list_full */
 	"PLUGIN %s INSTALADO DO REPO", /* msg_plugin_installed */
@@ -451,6 +537,11 @@ static const char *const k_pt_br[STR_COUNT] = {
 	"%s: AJUSTE SIM - TV DESCONHECIDA, 15 S", /* msg_preset_tv_unknown */
 	"%s: AJUSTE 120 HZ %s, %s - SALVO", /* msg_preset_saved */
 	"APP %s EM /DATA/PKG - INSTALE NO INSTALADOR DE PACOTES", /* msg_app_staged */
+	"%s: PATCH %s - ATIVADO", /* msg_patch_on */
+	"%s: PATCH %s - NÃO ATIVADO", /* msg_patch_skipped */
+	"%s: SEM PATCH %s PARA ESTA VERSÃO", /* msg_patch_no_match */
+	"%s: FALHA AO BAIXAR O PATCH", /* msg_patch_dl_failed */
+	"%s: NÃO FOI POSSÍVEL GRAVAR O PATCH", /* msg_patch_write_failed */
 	"SIM", /* word_on */
 	"NÃO", /* word_off */
 	"BAIXANDO PLUGIN", /* dl_plugin */
@@ -501,6 +592,14 @@ static const char *const k_pt_pt[STR_COUNT] = {
 	"AGORA NÃO", /* upd_not_now */
 	"DO REPO - SHA256 VERIFICADO ANTES DE INSTALAR", /* upd_source */
 	"CONTINUAR", /* upd_continue */
+	"PATCH GOLDHEN", /* patch_title */
+	"PATCH %s", /* patch_line_name */
+	"NÃO ESTÁ NA CONSOLA - DESCARREGAR?", /* patch_line_dl */
+	"ESTÁ NA CONSOLA MAS DESLIGADO - ATIVAR?", /* patch_line_off */
+	"DESCARREGAR + ATIVAR", /* patch_yes_dl */
+	"ATIVAR AGORA", /* patch_yes_on */
+	"AGORA NÃO", /* patch_not_now */
+	"A DESCARREGAR DO REPO", /* patch_busy */
 	"NÃO FOI POSSÍVEL LISTAR OS JOGOS", /* msg_cannot_list */
 	"LISTA CHEIA: %d JOGOS, %d DE FORA", /* msg_list_full */
 	"PLUGIN %s INSTALADO DO REPO", /* msg_plugin_installed */
@@ -516,6 +615,11 @@ static const char *const k_pt_pt[STR_COUNT] = {
 	"%s: AJUSTE SIM - TV DESCONHECIDA, 15 S", /* msg_preset_tv_unknown */
 	"%s: AJUSTE 120 HZ %s, %s - GRAVADO", /* msg_preset_saved */
 	"APP %s EM /DATA/PKG - INSTALE NO INSTALADOR DE PACOTES", /* msg_app_staged */
+	"%s: PATCH %s - ATIVADO", /* msg_patch_on */
+	"%s: PATCH %s - NÃO ATIVADO", /* msg_patch_skipped */
+	"%s: SEM PATCH %s PARA ESTA VERSÃO", /* msg_patch_no_match */
+	"%s: DESCARREGAR O PATCH FALHOU", /* msg_patch_dl_failed */
+	"%s: NÃO FOI POSSÍVEL GRAVAR O PATCH", /* msg_patch_write_failed */
 	"SIM", /* word_on */
 	"NÃO", /* word_off */
 	"A DESCARREGAR PLUGIN", /* dl_plugin */

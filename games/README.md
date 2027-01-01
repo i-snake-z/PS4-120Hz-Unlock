@@ -49,6 +49,23 @@ carries the **`PRESET`** tag - press **Triangle** on it and the app fetches
 prefer the buttons: **X** switches 120 Hz on for the title, **R1/L1** step the
 cap - those two writes are all an `.ini` here contains.
 
+A preset can also carry the **GoldHEN half** of a title whose row says *needs
+GoldHEN's ... patch first*:
+
+```
+gamever=01.29               the APP_VER the preset was measured on
+patchname=Unlock FPS        the <Metadata Name="..."> in the folder's .xml
+```
+
+With those two lines the app does the ini half first and then **offers** - never
+does by itself - to put `games/<TITLE_ID>/<TITLE_ID>.xml` at
+`/data/GoldHEN/patches/xml/<TITLE_ID>.xml` and switch that patch on; with neither
+line the preset is an ordinary one and the app never mentions a patch
+([docs/remote.md](../docs/remote.md#the-goldhen-patch-half-gamever-patchname)).
+`patchname=` is GoldHEN's own menu label for the patch, `;`-separated for two of
+them (a title can need two: a 60 fps unlock and a resolution fix), and
+`gamever=` is only optional for a title whose `param.sfo` the app can read.
+
 By hand, over FTP:
 
 1. `<TITLE_ID>.ini` -> `/data/hz120/<TITLE_ID>.ini`
@@ -71,7 +88,12 @@ Make `games/<TITLE_ID>/`, drop in the `<TITLE_ID>.ini` that worked (with the
 tested game version in its first comment line), add any patch XML that belongs
 with it, and a line in the table above with the version after the name.
 `python tools/gamever.py` prints the version (`APP_VER`) of every folder from
-the console's `param.sfo` over FTP. Rules that held for every title so far: the
+the console's `param.sfo` over FTP. A title that needs a GoldHEN patch gets the
+patch's xml in its folder **and** `gamever=` / `patchname=` in the `.ini` (the
+name has to be the one GoldHEN's Cheat Manager shows - the `<Metadata Name=...>`
+inside the xml, e.g. `60 FPS (With Deltatime)`); `python tools/ghpatch.py
+--check` checks the pair against the xml (title id, version, GoldHEN's
+settings-file name) before you commit. Rules that held for every title so far: the
 cap is a vblank divider of the 120 Hz output, so 30, 40, 60 and 120 are the even
 cadences; a title whose logic breaks above 60 gets `cap=60`; a title that needs
 to render above 30 first needs its own FPS unlock patch, which is a GoldHEN

@@ -13,6 +13,7 @@
 #include "avs.h"      /* common/: EDID fingerprint (avs_edid_crc) */
 #include "config.h"
 #include "goldhen.h"
+#include "goldpatch.h"
 #include "icon.h"
 #include "lang.h"
 #include "log.h"
@@ -382,6 +383,163 @@ static void preset_mark(Title *t, const Env *env)
 	t->preset = 1;
 	if (t->hz120 == hz && t->cap == cap && (!env->has_edid || t->trust == env->edid))
 		t->preset = 2;
+}
+
+/* ------------------------------------------------------- the GoldHEN patch --- */
+
+/*
+ * The second half of a preset (config.h, goldpatch.c): a few titles hold 120
+ * Hz only with a GoldHEN patch in front of them, and games/<TID>/<TID>.ini names
+ * which one with `patchname=`. The ini half is already written when this runs;
+ * the patch is offered, never installed behind the user's back, and the panel
+ * says which patch and what will be done before anything touches /data/GoldHEN.
+ *
+ * Which version the patch has to be for: `gamever=` of the preset when the ini
+ * has one - the version the preset was measured on - else the installed APP_VER
+ * the card read out of the title's param.sfo (store.c, Title.ver). A patch xml
+ * carries one <Metadata> per version; only the entry the version matches (or
+ * GoldHEN's own AppVer="mask") is switched on.
+ */
+
+/* Every call that touches /data/GoldHEN goes through the credential window the
+ * way apply_title() does: the folder belongs to root. */
+static int patch_probe(const char *tid, const char *name, const char *ver, GhPatch *gp)
+{
+	struct jailbreak_backup jb;
+	int                     had = gh_jailbreak(&jb);
+	int                     r = gh_patch_installed(tid, name, ver, gp);
+
+	if (had)
+		gh_unjailbreak(&jb);
+	return r;
+}
+
+static int patch_scan(const char *tid, const char *name, const char *ver, GhPatch *gp)
+{
+	struct jailbreak_backup jb;
+	int                     had = gh_jailbreak(&jb);
+	int                     r = gh_patch_scan(gh_xml_buf(), tid, name, ver, gp);
+
+	if (had)
+		gh_unjailbreak(&jb);
+	return r;
+}
+
+static int patch_save(const char *tid, const char *xml, int len)
+{
+	struct jailbreak_backup jb;
+	int                     had = gh_jailbreak(&jb);
+	int                     r = gh_patch_save_xml(tid, xml, len);
+
+	if (had)
+		gh_unjailbreak(&jb);
+	return r;
+}
+
+static int patch_switch(const GhPatch *gp)
+{
+	struct jailbreak_backup jb;
+	int                     had = gh_jailbreak(&jb);
+	int                     r = gh_patch_activate(gp);
+
+	if (had)
+		gh_unjailbreak(&jb);
+	return r;
+}
+
+/* One frame of the patch panel on the ring - the same flip the grid and the
+ * update panel use, so the loop's `index` is never out of step. */
+static void patch_show(Upd *u, const char *line, const char *line2, const char *yes,
+                       const char *no)
+{
+	ui_draw_prompt(u->fb[*u->index], u->env, tr(STR_PATCH_TITLE), line, line2, yes, no);
+	(void)sceVideoOutSubmitFlip(g_vout, *u->index, ORBIS_VIDEO_OUT_FLIP_VSYNC, (*u->flip)++);
+	*u->index = (*u->index + 1) % FB_COUNT;
+}
+
+/* The panel until X or O: 1 = yes, 0 = no. O, or a pad that cannot answer. */
+static int patch_ask(Upd *u, uint32_t *prev, const char *line, const char *line2,
+                     const char *yes)
+{
+	for (;;) {
+		uint32_t hit;
+
+		patch_show(u, line, line2, yes, tr(STR_PATCH_NOT_NOW));
+		hit = pad_press(prev);
+		if (hit & ORBIS_PAD_BUTTON_CROSS)
+			return 1;
+		if (hit & ORBIS_PAD_BUTTON_CIRCLE)
+			return 0;
+	}
+}
+
+/* The patch half of a Triangle press, run after the ini is written. Writes
+ * `msg` and returns 1 when it had something to say; returns 0 and leaves `msg`
+ * (the preset's own line) alone when every patch the preset named is already in
+ * place and switched on. The ini half stays written whatever happens here. */
+static int patch_flow(const Title *t, const RemoteIni *ini, Upd *u, uint32_t *prev,
+                      char *msg, int msgn)
+{
+	const char *ver = ini->gamever[0] != 0 ? ini->gamever : t->ver;
+	char        what[REMOTE_PATCH_LEN + 24];
+	int         i, len = 0, r;
+
+	for (i = 0; i < ini->npatches; i++) {
+		const char *name = ini->patchname[i];
+		GhPatch     gp;
+		int         dl;
+
+		r = patch_probe(t->tid, name, ver, &gp);
+		if (r == GH_OK && gp.on)
+			continue;                 /* there and on: nothing to ask   */
+		dl = r == GH_ERR_NOXML;           /* no xml for the title at all    */
+		if (r != GH_OK && !dl) {
+			/* the xml is there but has no such patch for this version -
+			 * or is another title's: say so, change nothing */
+			LOGE("patch: %s: %s: nothing matches (r=%d)", t->tid, name, r);
+			snprintf(msg, msgn, tr(STR_MSG_PATCH_NO_MATCH), t->tid, name);
+			return 1;
+		}
+		snprintf(what, sizeof(what), tr(STR_PATCH_LINE_NAME), name);
+		if (!patch_ask(u, prev, what,
+		               dl ? tr(STR_PATCH_LINE_DL) : tr(STR_PATCH_LINE_OFF),
+		               dl ? tr(STR_PATCH_YES_DL) : tr(STR_PATCH_YES_ON))) {
+			/* O: the console keeps the xml and the settings it had */
+			snprintf(msg, msgn, tr(STR_MSG_PATCH_SKIPPED), t->tid, name);
+			return 1;
+		}
+		if (dl) {
+			/* the repo's copy of the patch file - the games/<TID>/<TID>.xml
+			 * next to the preset's .ini - taken only now, after the yes */
+			patch_show(u, what, tr(STR_PATCH_BUSY), NULL, NULL);
+			r = remote_patch_fetch(t->tid, gh_xml_buf(), GH_XML_MAX, &len);
+			if (r != NET_OK) {
+				LOGE("patch: %s: xml fetch failed (%d)", t->tid, r);
+				snprintf(msg, msgn, tr(STR_MSG_PATCH_DL_FAILED), t->tid);
+				return 1;
+			}
+			/* the preset names the patch; the xml has to be able to
+			 * deliver it for this very version before it is written */
+			r = patch_scan(t->tid, name, ver, &gp);
+			if (r != GH_OK) {
+				LOGE("patch: %s: %s: repo xml has no match (r=%d)",
+				     t->tid, name, r);
+				snprintf(msg, msgn, tr(STR_MSG_PATCH_NO_MATCH), t->tid, name);
+				return 1;
+			}
+			if (patch_save(t->tid, gh_xml_buf(), len) != GH_OK) {
+				snprintf(msg, msgn, tr(STR_MSG_PATCH_WRITE_FAILED), t->tid);
+				return 1;
+			}
+		}
+		if (patch_switch(&gp) != GH_OK) {
+			snprintf(msg, msgn, tr(STR_MSG_PATCH_WRITE_FAILED), t->tid);
+			return 1;
+		}
+		snprintf(msg, msgn, tr(STR_MSG_PATCH_ON), t->tid, gp.name);
+		return 1;
+	}
+	return 0;
 }
 
 /*
@@ -854,11 +1012,16 @@ int main(void)
 			}
 			if (press & ORBIS_PAD_BUTTON_TRIANGLE) {
 				/* the repo's recommended settings for this title: fetch
-				 * games/<TID>/<TID>.ini, take its hz120= and cap=, stamp
-				 * trust= for this TV the way X does, write the same two
-				 * files (store_apply) - the card must not show anything a
-				 * reboot would not bring back */
-				int hz = 0, cap = 0, r = remote_preset_fetch(t->tid, &hz, &cap);
+				 * games/<TID>/<TID>.ini, take its hz120=, cap= (and the
+				 * optional gamever=/patchname= of a title that needs a
+				 * GoldHEN patch), stamp trust= for this TV the way X does,
+				 * write the same two files (store_apply) - the card must
+				 * not show anything a reboot would not bring back. The
+				 * patch the preset named is offered afterwards, patch_flow
+				 * - it is GoldHEN's file, on top of a preset that already
+				 * works without it, so it is asked for, never assumed. */
+				RemoteIni ini;
+				int       r = remote_preset_fetch(t->tid, &ini);
 
 				if (r != NET_OK) {
 					if (r == NET_ERR_STATUS)
@@ -870,9 +1033,9 @@ int main(void)
 					int      was_hz120 = t->hz120, was_cap = t->cap;
 					uint32_t was_trust = t->trust;
 
-					t->hz120 = hz;
-					t->cap = ui_cap_cycle[ui_cap_index(cap)];
-					t->trust = hz && env.has_edid ? env.edid : 0;
+					t->hz120 = ini.hz120;
+					t->cap = ui_cap_cycle[ui_cap_index(ini.cap)];
+					t->trust = t->hz120 && env.has_edid ? env.edid : 0;
 					if (apply_title(t) == 0) {
 						remote_index_remember(t->tid, t->hz120, t->cap);
 						if (t->hz120 && t->trust == 0)
@@ -883,6 +1046,13 @@ int main(void)
 							         t->tid,
 							         t->hz120 ? tr(STR_WORD_ON) : tr(STR_WORD_OFF),
 							         ui_cap_label(t->cap));
+						if (ini.npatches > 0) {
+							Upd u = { g_fb, &env, "", &index,
+							          &flip_arg, "" };
+
+							(void)patch_flow(t, &ini, &u, &prev, msg,
+							                 (int)sizeof(msg));
+						}
 					} else {
 						t->hz120 = was_hz120;
 						t->cap = was_cap;

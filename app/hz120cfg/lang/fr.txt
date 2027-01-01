@@ -51,6 +51,16 @@ upd_not_now = PLUS TARD
 upd_source = DEPUIS LE REPO - SHA256 VÉRIFIÉ AVANT INSTALLATION
 upd_continue = CONTINUER
 
+# patch GoldHEN (patchname= d'un reglage)
+patch_title = PATCH GOLDHEN
+patch_line_name = PATCH %s
+patch_line_dl = ABSENT DE LA CONSOLE - LE TELECHARGER?
+patch_line_off = PRESENT MAIS DESACTIVE - L'ACTIVER?
+patch_yes_dl = TELECHARGER + ACTIVER
+patch_yes_on = ACTIVER
+patch_not_now = PAS MAINTENANT
+patch_busy = TELECHARGEMENT DEPUIS LE REPO
+
 # messages
 msg_cannot_list = IMPOSSIBLE DE LISTER LES JEUX
 msg_list_full = LISTE PLEINE: %d JEUX, %d EXCLUS
@@ -67,6 +77,11 @@ msg_offline_no_preset = HORS LIGNE - PAS DE PROFIL POUR %s
 msg_preset_tv_unknown = %s: PROFIL ON - TV INCONNUE, 15 S
 msg_preset_saved = %s: PROFIL 120 HZ %s, %s - ENREGISTRÉ
 msg_app_staged = APP %s DANS /DATA/PKG - INSTALLER PAR L'INSTALLEUR DE PAQUETS
+msg_patch_on = %s: PATCH %s - ACTIVE
+msg_patch_skipped = %s: PATCH %s - NON ACTIVE
+msg_patch_no_match = %s: AUCUN PATCH %s POUR CETTE VERSION
+msg_patch_dl_failed = %s: TELECHARGEMENT DU PATCH ECHOUE
+msg_patch_write_failed = %s: PATCH NON ENREGISTRE
 word_on = ON
 word_off = OFF
 

@@ -18,6 +18,9 @@ Output: logs/preview1.png (cursor on the first card + a message, PRESET tags)
         logs/preview5.png (the update prompt: offer)
         logs/preview6.png (the update prompt: download progress)
         logs/preview7.png (the update prompt: result)
+        logs/preview8.png (the patch prompt: patch on the console but off)
+        logs/preview9.png (the patch prompt: patch has to be downloaded first)
+        logs/preview10.png (the patch prompt: the download's busy panel)
         logs/preview_order.txt (the preview's titles sorted the way the app
         sorts them - order.c is compiled into this build and checks itself
         against a table of cases first, exiting non-zero if the rule breaks;
@@ -182,7 +185,7 @@ def main() -> int:
 
     from PIL import Image
 
-    for n in (1, 2, 3, 4, 5, 6, 7):
+    for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
         ppm = ROOT / "logs" / f"preview{n}.ppm"
         if not ppm.exists():
             raise SystemExit(f"missing {ppm}")

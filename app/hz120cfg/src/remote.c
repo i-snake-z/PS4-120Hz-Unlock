@@ -205,13 +205,76 @@ void remote_index_remember(const char *tid, int hz120, int cap)
 
 /* -------------------------------------------------------------- a preset --- */
 
-int remote_preset_fetch(const char *tid, int *hz120, int *cap)
+/* The optional GoldHEN half of a preset, out of the same text hzcfg_parse has
+ * just read:
+ *
+ *     gamever=01.29                  the APP_VER the preset was measured on
+ *     patchname=Unlock FPS           the GoldHEN patch the title needs
+ *     patchname=60 FPS;30 FPS Fix    two of them, one line or two
+ *
+ * They are read here and not in common/hzcfg.h because the plugin has no use
+ * for them - hzcfg_parse ignores a key it does not know, which is the whole
+ * reason the file can grow a half the plugin does not read. A value is the rest
+ * of the line, trimmed: GoldHEN's patch names carry spaces and brackets
+ * ("60 FPS (With Deltatime)"), so no tokenising, and ';' separates two names. */
+static void add_patch(RemoteIni *out, char *v)
+{
+	for (;;) {
+		char *semi = strchr(v, ';');
+		char *nm;
+
+		if (semi != NULL)
+			*semi = 0;
+		nm = trim(v);
+		if (*nm != 0 && out->npatches < REMOTE_MAX_PATCH) {
+			snprintf(out->patchname[out->npatches], REMOTE_PATCH_LEN, "%s", nm);
+			out->npatches++;
+		}
+		if (semi == NULL)
+			return;
+		v = semi + 1;
+	}
+}
+
+static void preset_extra(char *text, RemoteIni *out)
+{
+	char *p = text;
+
+	out->gamever[0] = 0;
+	out->npatches = 0;
+	while (*p != 0) {
+		char *nl = strchr(p, '\n');
+		char *line, *eq;
+
+		if (nl != NULL)
+			*nl = 0;
+		line = trim(p);
+		if (*line != 0 && *line != '#' && *line != ';' &&
+		    (eq = strchr(line, '=')) != NULL) {
+			char *k, *v;
+
+			*eq = 0;
+			k = trim(line);
+			v = eq + 1;
+			if (strcmp(k, "gamever") == 0)
+				snprintf(out->gamever, sizeof(out->gamever), "%s", trim(v));
+			else if (strcmp(k, "patchname") == 0)
+				add_patch(out, v);
+		}
+		if (nl == NULL)
+			break;
+		p = nl + 1;
+	}
+}
+
+int remote_preset_fetch(const char *tid, RemoteIni *out)
 {
 	static char buf[NET_TEXT_MAX];
 	char        url[256];
 	HzCfg       cfg;
 	int         len = 0, status = 0, r;
 
+	memset(out, 0, sizeof(*out));
 	if (!tid_ok(tid))
 		return NET_ERR_NET;
 	snprintf(url, sizeof(url), "%s%s%s/%s.ini", remote_base(), REMOTE_GAMES_DIR, tid, tid);
@@ -226,9 +289,35 @@ int remote_preset_fetch(const char *tid, int *hz120, int *cap)
 		LOGE("remote: %s has no hz120= / cap= line", url);
 		return NET_ERR_STATUS;          /* an ini with nothing in it is no preset */
 	}
-	*hz120 = cfg.hz120;
-	*cap = cfg.cap;
-	LOGI("remote: %s: hz120=%d cap=%d (%d bytes)", tid, cfg.hz120, cfg.cap, len);
+	out->hz120 = cfg.hz120;
+	out->cap = cfg.cap;
+	preset_extra(buf, out);
+	LOGI("remote: %s: hz120=%d cap=%d gamever=%s patch=%s%s (%d bytes)", tid, out->hz120,
+	     out->cap, out->gamever[0] != 0 ? out->gamever : "-",
+	     out->npatches > 0 ? out->patchname[0] : "-",
+	     out->npatches > 1 ? " ..." : "", len);
+	return NET_OK;
+}
+
+int remote_patch_fetch(const char *tid, char *buf, int max, int *len)
+{
+	char url[256];
+	int  status = 0, r, n = 0;
+
+	if (len != NULL)
+		*len = 0;
+	if (!tid_ok(tid))
+		return NET_ERR_NET;
+	snprintf(url, sizeof(url), "%s%s%s/%s.xml", remote_base(), REMOTE_GAMES_DIR, tid, tid);
+	r = net_get(url, buf, max, &n, &status);
+	if (r != NET_OK) {
+		LOGI("remote: %s: %s (status %d)", url,
+		     r == NET_ERR_STATUS ? "not there" : "no answer", status);
+		return r;
+	}
+	if (len != NULL)
+		*len = n;
+	LOGI("remote: %s: %d bytes", url, n);
 	return NET_OK;
 }
 

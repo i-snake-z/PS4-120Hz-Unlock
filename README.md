@@ -433,6 +433,7 @@ python tools\mkgames.py    # games/index.txt from the games/ folders, for the PR
 | `tools/mkfont.py` | regenerates the app's bitmap font |
 | `tools/mklang.py` | compiles `app/hz120cfg/lang/*.txt` into the app's string table, checking `%` specifiers, glyphs and fit |
 | `tools/mkgames.py` | writes `games/index.txt` from the `games/` folders (the app's `PRESET` tags) |
+| `tools/ghpatch.py` | checks a `games/<TID>/<TID>.xml` against its `.ini` (`gamever=`/`patchname=`, title id, GoldHEN's settings-file name); `--host` compares with the console |
 | `tools/mkbuild.py` | writes `build/` + `latest.txt` from the artefacts `build.ps1` made (the app's update check) |
 | `tools/dt_sites.py` | scans an eboot dump (written by the plugin's `/data/hz120/dump` marker) for the `1/60` and `60.0` immediates -> a site list |
 | `tools/mkpatch.py` | turns such a site list into a GoldHEN game-patch XML (`/data/GoldHEN/patches/xml/<TITLE_ID>.xml`) |

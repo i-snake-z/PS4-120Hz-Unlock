@@ -165,14 +165,17 @@ static int pkg_name(const char *tid, char *out, size_t outn)
 	return 0;
 }
 
-/* The readable name and the content id out of the console's own metadata. The
- * private appmeta is the copy that carries param.sfo (measured: /user/appmeta/
- * <tid> holds icon0.png but no sfo); the public one is still asked second.
- * A title on extended storage keeps the same two copies under an `external`
- * folder, and the drive itself answers under /mnt/ext0 (ext1: a second drive) -
- * a title is filed in one of these places only, so each is asked until one has
- * the name. */
-static void title_meta(const char *tid, char *name, size_t namen, char *cid, size_t cidn)
+/* The readable name, the content id and the installed version (APP_VER) out of
+ * the console's own metadata. The private appmeta is the copy that carries
+ * param.sfo (measured: /user/appmeta/<tid> holds icon0.png but no sfo); the
+ * public one is still asked second. A title on extended storage keeps the same
+ * two copies under an `external` folder, and the drive itself answers under
+ * /mnt/ext0 (ext1: a second drive) - a title is filed in one of these places
+ * only, so each is asked until one has the name. APP_VER is the number a
+ * GoldHEN patch is picked by (goldpatch.c, tools/gamever.py reads the same
+ * entry off the console's FTP for the repo's .ini files). */
+static void title_meta(const char *tid, char *name, size_t namen, char *cid, size_t cidn,
+                       char *ver, size_t vern)
 {
 	static const char *const k_sfo[] = {
 		APPMETA_PRIV     "/%s/param.sfo",
@@ -186,7 +189,7 @@ static void title_meta(const char *tid, char *name, size_t namen, char *cid, siz
 	uint8_t sfo[4096];
 	size_t  k;
 
-	name[0] = cid[0] = 0;
+	name[0] = cid[0] = ver[0] = 0;
 	for (k = 0; k < sizeof(k_sfo) / sizeof(k_sfo[0]); k++) {
 		long n;
 
@@ -197,7 +200,9 @@ static void title_meta(const char *tid, char *name, size_t namen, char *cid, siz
 			(void)sfo_str(sfo, n, "TITLE", name, namen);
 		if (cid[0] == 0)
 			(void)sfo_str(sfo, n, "CONTENT_ID", cid, cidn);
-		if (name[0] != 0)
+		if (ver[0] == 0)
+			(void)sfo_str(sfo, n, "APP_VER", ver, vern);
+		if (name[0] != 0 && ver[0] != 0)
 			return;
 	}
 	if (pkg_name(tid, name, namen))
@@ -562,7 +567,8 @@ static int add_title(Title *list, int *n, int max, const char *tid, const char *
 
 	memset(&list[*n], 0, sizeof(list[*n]));
 	snprintf(list[*n].tid, sizeof(list[*n].tid), "%s", tid);
-	title_meta(tid, list[*n].name, sizeof(list[*n].name), cid, sizeof(cid));
+	title_meta(tid, list[*n].name, sizeof(list[*n].name), cid, sizeof(cid),
+	           list[*n].ver, sizeof(list[*n].ver));
 	title_clean(list[*n].name);
 	list[*n].in_plugins = plugins_has(plugins, tid);
 

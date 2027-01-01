@@ -13,6 +13,12 @@
  *     trust=0x<edid>         the display this was enabled on: the plugin then
  *                            skips its 15 s keep-file countdown on that TV
  *
+ * A preset fetched from the repo can also carry the GoldHEN half of the setup
+ * (goldpatch.c, games/README.md): `gamever=` is the APP_VER it was measured on
+ * and `patchname=` the GoldHEN patch the title needs on top. When those are
+ * there the app offers, after the ini is written, to put the patch in place and
+ * switch it on - the plugin never sees them, hzcfg_parse ignores both.
+ *
  * Enabling also adds the plugin line under [<TITLE_ID>] in
  * /data/GoldHEN/plugins.ini (without it the plugin is never loaded) and
  * disabling removes it again. Nothing else is touched, no registry, no flash.
@@ -46,6 +52,17 @@
 
 #define HZ_PRX          "/data/GoldHEN/plugins/hz120.prx"
 #define PLUGINS_INI     "/data/GoldHEN/plugins.ini"
+
+/*
+ * GoldHEN's own game patches, which some presets need on top of the ini
+ * (goldpatch.c): one xml per title, and one settings file per patch inside it
+ * holding "1" or "0" - the file name is a djb2 hash of the patch's metadata.
+ * The app only reads and writes these when a preset's `patchname=` asks for it
+ * and the user says yes on the prompt; the patch itself is GoldHEN's, not the
+ * app's, and the xml is copied verbatim from the repo (games/<TID>/<TID>.xml).
+ */
+#define GH_XML_DIR      "/data/GoldHEN/patches/xml"
+#define GH_SET_DIR      "/data/GoldHEN/patches/settings"
 
 /*
  * Where the console files a title. A game on internal storage is the plain
@@ -97,6 +114,9 @@
  *                             (TITLE_ID hz120 cap) - the "PRESET" tag on a card
  *   games/<TID>/<TID>.ini     that title's settings, fetched when Triangle is
  *                             pressed on the card
+ *   games/<TID>/<TID>.xml     the GoldHEN patch file, fetched only when the ini
+ *                             named a `patchname=` and the prompt was accepted
+ *                             (goldpatch.c)
  *   build/latest.txt          the newest published build: version, the two file
  *                             names, their sizes and sha256 (tools/mkbuild.py)
  *   build/<file>              the .prx and the .pkg themselves - taken when the

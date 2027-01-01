@@ -50,6 +50,16 @@ upd_not_now = SPÄTER
 upd_source = AUS DEM REPO - SHA256 VOR DEM INSTALLIEREN GEPRÜFT
 upd_continue = WEITER
 
+# GoldHEN-Patch (patchname= eines Profils)
+patch_title = GOLDHEN-PATCH
+patch_line_name = PATCH %s
+patch_line_dl = NICHT AUF DER KONSOLE - JETZT LADEN?
+patch_line_off = AUF DER KONSOLE, ABER AUS - JETZT AKTIVIEREN?
+patch_yes_dl = LADEN + AKTIVIEREN
+patch_yes_on = JETZT AKTIVIEREN
+patch_not_now = JETZT NICHT
+patch_busy = WIRD AUS DEM REPO GELADEN
+
 # Meldungen
 msg_cannot_list = TITEL KÖNNEN NICHT GELISTET WERDEN
 msg_list_full = LISTE VOLL: %d TITEL, %d FEHLEN
@@ -66,6 +76,11 @@ msg_offline_no_preset = OFFLINE - KEIN PROFIL FÜR %s
 msg_preset_tv_unknown = %s: PROFIL AN - TV UNBEKANNT, 15 S
 msg_preset_saved = %s: PROFIL 120 HZ %s, %s - GESPEICHERT
 msg_app_staged = APP %s IN /DATA/PKG - AUS DEM PAKET-INSTALLER INSTALLIEREN
+msg_patch_on = %s: PATCH %s - AKTIVIERT
+msg_patch_skipped = %s: PATCH %s - NICHT AKTIVIERT
+msg_patch_no_match = %s: KEIN PATCH %s FÜR DIESE VERSION
+msg_patch_dl_failed = %s: PATCH-DOWNLOAD FEHLGESCHLAGEN
+msg_patch_write_failed = %s: PATCH NICHT SCHREIBBAR
 word_on = AN
 word_off = AUS
 

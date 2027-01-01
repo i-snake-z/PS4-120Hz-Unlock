@@ -7,6 +7,14 @@ the PRESET tag. The values come from the folder's <TITLE_ID>.ini, parsed with
 the same rules the plugin's hzcfg_parse() uses (common/hzcfg.h): '#' and ';'
 start a comment, hz120=0/1, cap= is clamped to 20..120, 0 = off.
 
+The optional GoldHEN half of a preset (gamever=, patchname=) is not in the
+index - the app reads it out of the .ini itself when Triangle is pressed
+(remote.c, preset_extra) - but it is parsed here as well, so a preset that
+names a patch the app cannot use is caught by the same run that writes the
+index: a patchname= with no <TITLE_ID>.xml next to it, more than three names
+(REMOTE_MAX_PATCH), a name too long for the app's buffer, or an xml nothing
+names. tools/ghpatch.py checks the xml itself (hashes, title id, version).
+
     python tools/mkgames.py          # write games/index.txt
     python tools/mkgames.py --check  # exit 1 if games/index.txt is stale
 
@@ -31,9 +39,15 @@ header = """\
 """
 
 
-def parse_ini(text: str) -> tuple[int, int, bool]:
-    """hzcfg_parse()'s rules for the two keys the index carries."""
+def parse_ini(text: str) -> dict:
+    """hzcfg_parse()'s rules for hz120/cap, plus the two GoldHEN keys.
+
+    gamever= / patchname= follow remote.c's preset_extra(): the value is the
+    rest of the line, trimmed, ';' separates two patch names, '#' and ';' at
+    the start of a line are comments.
+    """
     hz120, cap, seen = 0, 0, False
+    gamever, patches = "", []
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line[0] in "#;":
@@ -63,7 +77,22 @@ def parse_ini(text: str) -> tuple[int, int, bool]:
             if digits:
                 cap = min(max(int(digits), 20), 120) if int(digits) else 0
                 seen = True
-    return hz120, cap, seen
+        elif key == "gamever":
+            gamever = val
+        elif key == "patchname":
+            for part in val.split(";"):
+                part = part.strip()
+                if part:
+                    patches.append(part)
+    return {"hz120": hz120, "cap": cap, "seen": seen,
+            "gamever": gamever, "patches": patches}
+
+
+# The app's limits (remote.h): REMOTE_MAX_PATCH names of REMOTE_PATCH_LEN - 1
+# characters, and gamever[] / GhPatch.ver are GH_VER_LEN - 1.
+MAX_PATCHES = 3
+MAX_PATCH_NAME = 63
+MAX_GAMEVER = 15
 
 
 def main() -> int:
@@ -71,18 +100,41 @@ def main() -> int:
     for d in sorted(p for p in GAMES.iterdir() if p.is_dir()):
         tid = d.name
         ini = d / f"{tid}.ini"
+        xml = d / f"{tid}.xml"
         if not (len(tid) == 9 and tid[:4].isalpha() and tid[4:].isdigit()):
             print(f"warning: {tid}/ is not TITLE_ID-shaped, left out", file=sys.stderr)
             continue
         if not ini.exists():
             print(f"warning: {tid}/ has no {tid}.ini, left out", file=sys.stderr)
             continue
-        hz, cap, seen = parse_ini(ini.read_text(encoding="utf-8", errors="replace"))
-        if not seen:
+        cfg = parse_ini(ini.read_text(encoding="utf-8", errors="replace"))
+        if not cfg["seen"]:
             print(f"warning: {tid}/{tid}.ini has no hz120= / cap= line", file=sys.stderr)
-        rows.append((tid, hz, cap))
 
-    body = "".join(f"{tid} {hz} {cap}\n" for tid, hz, cap in rows)
+        # The GoldHEN half: it does not go into the index, but everything the
+        # app would silently drop is worth a line here.
+        patches = cfg["patches"]
+        if len(patches) > MAX_PATCHES:
+            print(f"warning: {tid}/{tid}.ini names {len(patches)} patches, the app "
+                  f"reads {MAX_PATCHES} ({'; '.join(patches[MAX_PATCHES:])} ignored)",
+                  file=sys.stderr)
+        for name in patches[:MAX_PATCHES]:
+            if len(name) > MAX_PATCH_NAME:
+                print(f"warning: {tid}/{tid}.ini patchname is {len(name)} characters, "
+                      f"the app keeps {MAX_PATCH_NAME}: {name[:MAX_PATCH_NAME]}...",
+                      file=sys.stderr)
+        if len(cfg["gamever"]) > MAX_GAMEVER:
+            print(f"warning: {tid}/{tid}.ini gamever= is {len(cfg['gamever'])} "
+                  f"characters, the app keeps {MAX_GAMEVER}", file=sys.stderr)
+        if patches and not xml.exists():
+            print(f"warning: {tid}/{tid}.ini names a patch but {tid}/ has no "
+                  f"{tid}.xml to fetch it from", file=sys.stderr)
+        if xml.exists() and not patches:
+            print(f"warning: {tid}/{tid}.xml is there but {tid}.ini names no "
+                  f"patchname=, so the app never offers it", file=sys.stderr)
+        rows.append((tid, cfg["hz120"], cfg["cap"], cfg["gamever"], patches))
+
+    body = "".join(f"{tid} {hz} {cap}\n" for tid, hz, cap, _v, _p in rows)
     text = header + body
 
     if "--check" in sys.argv:
@@ -95,9 +147,13 @@ def main() -> int:
 
     INDEX.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {INDEX.relative_to(ROOT)}: {len(rows)} titles")
-    for tid, hz, cap in rows:
-        print(f"  {tid}  hz120={hz} cap={cap}")
+    for tid, hz, cap, ver, patches in rows:
+        extra = ""
+        if ver or patches:
+            extra = f"  gamever={ver or '-'} patch={'; '.join(patches) or '-'}"
+        print(f"  {tid}  hz120={hz} cap={cap}{extra}")
     return 0
+
 
 
 if __name__ == "__main__":

@@ -16,10 +16,17 @@
  * it does fill up, store_load() and the message line say so. */
 #define STORE_MAX_TITLES 512
 #define STORE_NAME_LEN   44
+#define STORE_VER_LEN    16
 
 typedef struct {
 	char     tid[10];
 	char     name[STORE_NAME_LEN];
+	char     ver[STORE_VER_LEN];   /* APP_VER out of the title's param.sfo,
+	                                * "01.29" - "" when no sfo answered.
+	                                * Nothing in the grid shows it: a preset's
+	                                * GoldHEN patch is chosen by version
+	                                * (goldpatch.c), so this is what says which
+	                                * <Metadata AppVer> of the patch file applies. */
 	int      hz120;        /* from <TID>.ini, 0 when the file is absent */
 	int      cap;          /* from <TID>.ini, 0 = off                  */
 	uint32_t trust;        /* from <TID>.ini, the display it was enabled on */

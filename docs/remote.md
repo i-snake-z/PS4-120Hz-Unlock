@@ -70,6 +70,74 @@ OFFLINE - NO PRESET FOR CUSA03173                   (no network)
 A game that has `trust=` for another TV gets the `PRESET` tag (not `PRESET OK`)
 on purpose - one press of Triangle re-stamps it for the TV it is on now.
 
+### The GoldHEN patch half (`gamever=`, `patchname=`)
+
+Some titles only run above 30 fps with a GoldHEN game patch in front of them -
+those are the `Needs first: GoldHEN's *Unlock FPS* patch` rows in the
+[table](../README.md#tested-games). A preset can carry that half too, in the
+same `.ini`:
+
+```
+# Red Dead Redemption 2 01.29 (CUSA03041) - PS4 120Hz Unlock settings
+hz120=1
+cap=40
+gamever=01.29
+patchname=Unlock FPS
+```
+
+| key | meaning |
+|---|---|
+| `gamever=` | the `APP_VER` the preset was measured on - the version the patch has to exist for. Optional: without it the app uses the title's `param.sfo` (`store.c`); a title with no `param.sfo` (a disc install, `CUSA01073`) needs the line |
+| `patchname=` | the `<Metadata Name="...">` of the GoldHEN patch, the label GoldHEN shows in its Cheat Manager. `;`-separated for two of them, up to **3** names of 63 characters |
+
+Both are read out of the same text as `hz120=`/`cap=` (`remote.c`,
+`preset_extra()`), and the plugin never sees them - `hzcfg_parse()` ignores a key
+it does not know, which is why an `.ini` with them is still an ordinary preset
+for `hz120.prx`. **A preset with neither line is complete and unchanged**: the
+app never mentions a patch for it.
+
+When the preset does name one, **Triangle** does the ini half first and only
+then, as a second step:
+
+1. looks at `/data/GoldHEN/patches/xml/<TITLE_ID>.xml` on the console
+   (`goldpatch.c`): is the patch there, for this `APP_VER` (or `AppVer="mask"`,
+   GoldHEN's "every version" marker), and is its settings file
+   `/data/GoldHEN/patches/settings/0x<hash>.txt` already `1`?
+   - **there and on** - nothing to ask, the preset's own `SAVED` message stands;
+   - **there but off** - a panel asks, **X** writes `1` to that settings file;
+   - **the xml is there, the patch is not** - `PATCH NOT FOUND FOR <TID>`, files
+     untouched (the console's xml is older than the preset's `gamever=`);
+   - **no xml for the title at all** - the download case below.
+2. on the download case, after **X**: fetches `games/<TITLE_ID>/<TITLE_ID>.xml`
+   from the repo, checks it the same way *before* writing (the `<TitleID>` list
+   has to name this title, the patch has to be in it for this version), puts it
+   at `/data/GoldHEN/patches/xml/<TITLE_ID>.xml` - an older copy is kept as
+   `<TITLE_ID>.xml.bak` first - and switches the patch on.
+
+```
+CUSA03041: PATCH Unlock FPS - ENABLED              (settings file written)
+CUSA03041: PATCH Unlock FPS - NOT ENABLED          (O on the panel)
+CUSA03041: PATCH DOWNLOAD FAILED                   (no network / no xml in the repo)
+CUSA03041: NO PATCH Unlock FPS FOR THIS VERSION    (name/version not in the xml)
+CUSA03041: PATCH WRITE FAILED                      (/data/GoldHEN not writable)
+```
+
+**O** on the panel leaves the console's files exactly as they were; the ini half
+of the preset stays written whatever the answer. The panel and its full text are
+in [ui.md](ui.md#the-patch-prompt).
+
+The settings file name is GoldHEN's, not the app's invention: djb2 (64 bit) over
+`Title + Name + AppVer + /data/GoldHEN/patches/xml/<TITLE_ID>.xml + AppElf`, the
+way Itemzflow's `patcher.cpp` computes it. `python tools/ghpatch.py --check`
+recomputes it for every `games/<TID>/<TID>.xml` and, with `--host`, compares the
+result with the files the console really has. GoldHEN reads the settings file
+when it loads the title, so the patch takes effect at the next launch of that
+game - the same as switching it on in GoldHEN's Cheat Manager.
+
+The xml in the repo is the whole patch file for that title, not only the patch
+the preset names: what GoldHEN lists is what the file holds. Pin the version in
+the preset with `gamever=`, not in the xml.
+
 ---
 
 ## 2. The newest build (`build/`, the startup prompt)

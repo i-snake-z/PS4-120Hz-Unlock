@@ -94,3 +94,19 @@ void ui_draw(uint8_t *fb, const Title *list, int n, int sel, const Env *e, const
 #define UI_UPD_RESULT 2
 void ui_draw_update(uint8_t *fb, const Env *e, const char *ver, int state, int pct,
                     const char *line, const char *note);
+
+/*
+ * The patch prompt (main.c, goldpatch.c): the same glass panel and the same
+ * header chips as ui_draw_update, with the words a GoldHEN patch needs instead
+ * of the update's - asked when a preset named a `patchname=` and the app has to
+ * put that patch in place or switch it on.
+ *
+ *   `title`  the heading, FONT_L teal ("GOLDHEN PATCH")
+ *   `line`   what it is about, FONT_SB ("PATCH 60 FPS (With Deltatime)")
+ *   `line2`  the question, FONT_SB in the accent colour (may be NULL)
+ *   `yes`    the (X) label, `no` the (O) label. Both NULL = no buttons: a panel
+ *            that only says what is going on while the app waits for the
+ *            network (the xml download)
+ */
+void ui_draw_prompt(uint8_t *fb, const Env *e, const char *title, const char *line,
+                    const char *line2, const char *yes, const char *no);
