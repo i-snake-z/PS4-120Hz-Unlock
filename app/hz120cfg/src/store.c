@@ -114,13 +114,12 @@ static int sfo_str(const uint8_t *d, long n, const char *want, char *out, size_t
 }
 
 /* The package file name is the fallback for a readable label: app.json holds
- * the .pkg it was installed from ("/user/data/pkg/Red.Dead.Redemption.2...pkg"). */
-static int pkg_name(const char *tid, char *out, size_t outn)
+ * the .pkg it was installed from ("/user/app/.../app.json"). */
+static int appjson_name(const char *path, char *out, size_t outn)
 {
-	char  path[160], buf[1024], *p, *q, *base;
+	char  buf[1024], *p, *q, *base;
 	size_t k = 0;
 
-	snprintf(path, sizeof(path), APP_DIR "/%s/app.json", tid);
 	if (file_read(path, buf, sizeof(buf)) < 0)
 		return 0;
 	p = strstr(buf, "\"url\"");
@@ -146,25 +145,54 @@ static int pkg_name(const char *tid, char *out, size_t outn)
 	return k > 0;
 }
 
+/* The app.json fallback, in every place the title can be installed to: internal
+ * storage first, then an extended-storage drive. 1 = a name came out of one. */
+static int pkg_name(const char *tid, char *out, size_t outn)
+{
+	static const char *const k_paths[] = {
+		APP_DIR      "/%s/app.json",
+		APP_DIR_EXT0 "/%s/app.json",
+		APP_DIR_EXT1 "/%s/app.json",
+	};
+	char   path[160];
+	size_t k;
+
+	for (k = 0; k < sizeof(k_paths) / sizeof(k_paths[0]); k++) {
+		snprintf(path, sizeof(path), k_paths[k], tid);
+		if (appjson_name(path, out, outn))
+			return 1;
+	}
+	return 0;
+}
+
 /* The readable name and the content id out of the console's own metadata. The
  * private appmeta is the copy that carries param.sfo (measured: /user/appmeta/
- * <tid> holds icon0.png but no sfo); the public one is still asked second. */
+ * <tid> holds icon0.png but no sfo); the public one is still asked second.
+ * A title on extended storage keeps the same two copies under an `external`
+ * folder, and the drive itself answers under /mnt/ext0 (ext1: a second drive) -
+ * a title is filed in one of these places only, so each is asked until one has
+ * the name. */
 static void title_meta(const char *tid, char *name, size_t namen, char *cid, size_t cidn)
 {
+	static const char *const k_sfo[] = {
+		APPMETA_PRIV     "/%s/param.sfo",
+		APPMETA_PRIV_EXT "/%s/param.sfo",
+		APPMETA_DIR      "/%s/param.sfo",
+		APPMETA_EXT      "/%s/param.sfo",
+		APPMETA_EXT0     "/%s/param.sfo",
+		APPMETA_EXT1     "/%s/param.sfo",
+	};
 	char    path[160];
 	uint8_t sfo[4096];
-	long    n;
+	size_t  k;
 
 	name[0] = cid[0] = 0;
-	snprintf(path, sizeof(path), APPMETA_PRIV "/%s/param.sfo", tid);
-	if ((n = file_read(path, (char *)sfo, (long)sizeof(sfo))) > 0) {
-		(void)sfo_str(sfo, n, "TITLE", name, namen);
-		(void)sfo_str(sfo, n, "CONTENT_ID", cid, cidn);
-		if (name[0] != 0)
-			return;
-	}
-	snprintf(path, sizeof(path), APPMETA_DIR "/%s/param.sfo", tid);
-	if ((n = file_read(path, (char *)sfo, (long)sizeof(sfo))) > 0) {
+	for (k = 0; k < sizeof(k_sfo) / sizeof(k_sfo[0]); k++) {
+		long n;
+
+		snprintf(path, sizeof(path), k_sfo[k], tid);
+		if ((n = file_read(path, (char *)sfo, (long)sizeof(sfo))) <= 0)
+			continue;
 		if (name[0] == 0)
 			(void)sfo_str(sfo, n, "TITLE", name, namen);
 		if (cid[0] == 0)
@@ -555,13 +583,33 @@ static int add_title(Title *list, int *n, int max, const char *tid, const char *
 	return 1;
 }
 
+/*
+ * Every folder a title's appmeta can be filed in, in the order they are listed
+ * (config.h has the layout): internal storage, the `external` folder that holds
+ * the titles installed on a USB HDD formatted as extended storage - the one a
+ * readdir of /user/appmeta alone sees only as a directory named `external`,
+ * which is why those titles never reached the grid - and the drive itself
+ * under /mnt/ext0 (ext1: a second drive). A console without an extended drive
+ * answers ENOENT to the three external roots and the loop just goes on; the
+ * two views of the same drive add the title once (add_title drops a title id
+ * it already has), so listing both costs nothing.
+ */
+static const char *const k_appmeta_roots[] = {
+	APPMETA_DIR,
+	APPMETA_EXT,
+	APPMETA_EXT0,
+	APPMETA_EXT1,
+};
+
 int store_load(Title *list, int max, int *dropped)
 {
 	static char      plugins[INI_MAX];
 	DIR             *d;
 	struct dirent   *de;
 	long             pn;
-	int              n = 0, scanned = 0, hidden = 0, full = 0;
+	int              n = 0, scanned = 0, hidden = 0, full = 0, listed = 0;
+	int              roots = (int)(sizeof(k_appmeta_roots) / sizeof(k_appmeta_roots[0]));
+	int              r;
 
 	if (dropped != NULL)
 		*dropped = 0;
@@ -571,24 +619,27 @@ int store_load(Title *list, int max, int *dropped)
 		pn = 0;
 	}
 
-	d = opendir(APPMETA_DIR);
-	if (d != NULL) {
+	for (r = 0; r < roots; r++) {
+		d = opendir(k_appmeta_roots[r]);
+		if (d == NULL)
+			continue;
+		listed++;
 		scanned = 1;
 		while ((de = readdir(d)) != NULL) {
-			int r;
+			int res;
 
 			if (!tid_ok(de->d_name))
 				continue;
-			r = add_title(list, &n, max, de->d_name, plugins);
-			if (r == -1)
+			res = add_title(list, &n, max, de->d_name, plugins);
+			if (res == -1)
 				hidden++;
-			else if (r == -2)
+			else if (res == -2)
 				full++;
 		}
 		closedir(d);
 	}
-	LOGI("store: %s -> %d titles, %d homebrew left out",
-	     d != NULL ? "appmeta listed" : "appmeta unreadable", n, hidden);
+	LOGI("store: appmeta %d/%d roots listed -> %d titles, %d homebrew left out",
+	     listed, roots, n, hidden);
 	d = opendir(CFG_DIR);
 	if (d != NULL) {
 		scanned = 1;

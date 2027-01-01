@@ -322,10 +322,11 @@ comes up in HDR by itself. A console set to 1080p by hand works the same way
 
 ### 4. Enable your games
 
-Open **PS4 120Hz Unlock**. The grid lists the games installed on the console
-(homebrew is left out), A to Z by name. Move with the d-pad, press **X** on a
-game to turn 120 Hz on for it, **R1** to step the frame-rate cap up and **L1**
-to step it down (OFF / 30 / 40 / 60 / 120 fps), **O** to exit.
+Open **PS4 120Hz Unlock**. The grid lists the games installed on the console,
+internal storage and a USB HDD formatted as extended storage alike, A to Z by
+name (homebrew is left out). Move with the d-pad, press **X** on a game to turn
+120 Hz on for it, **R1** to step the frame-rate cap up and **L1** to step it
+down (OFF / 30 / 40 / 60 / 120 fps), **O** to exit.
 
 | Button   | Does |
 |----------|------|

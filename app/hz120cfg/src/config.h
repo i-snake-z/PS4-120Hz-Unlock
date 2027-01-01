@@ -46,9 +46,32 @@
 
 #define HZ_PRX          "/data/GoldHEN/plugins/hz120.prx"
 #define PLUGINS_INI     "/data/GoldHEN/plugins.ini"
-#define APPMETA_DIR     "/user/appmeta"
-#define APPMETA_PRIV    "/system_data/priv/appmeta"
-#define APP_DIR         "/user/app"
+
+/*
+ * Where the console files a title. A game on internal storage is the plain
+ * /user/appmeta/<TITLE_ID> (plus /system_data/priv/appmeta/<TITLE_ID>, the copy
+ * that carries param.sfo) and /user/app/<TITLE_ID>. A game installed on a USB
+ * HDD formatted as extended storage sits one level down instead:
+ *
+ *     /user/appmeta/external/<TITLE_ID>            icon0.png
+ *     /system_data/priv/appmeta/external/<TITLE_ID>  param.sfo
+ *     /mnt/ext0/user/app/<TITLE_ID>                app.json, the title itself
+ *
+ * and the drive answers under /mnt/ext0 as well (ext1 = a second drive, should
+ * a console ever carry one). A readdir of /user/appmeta alone therefore sees a
+ * single entry called `external` where the whole extended-storage library is -
+ * that was the bug: the grid listed internal-storage games only. store.c lists
+ * every root below and icon.c tries every path, in this order, internal first.
+ */
+#define APPMETA_DIR      "/user/appmeta"
+#define APPMETA_EXT      "/user/appmeta/external"
+#define APPMETA_PRIV     "/system_data/priv/appmeta"
+#define APPMETA_PRIV_EXT "/system_data/priv/appmeta/external"
+#define APP_DIR          "/user/app"
+#define APPMETA_EXT0     "/mnt/ext0/user/appmeta"
+#define APPMETA_EXT1     "/mnt/ext1/user/appmeta"
+#define APP_DIR_EXT0     "/mnt/ext0/user/app"
+#define APP_DIR_EXT1     "/mnt/ext1/user/app"
 #define CFG_DIR         "/data/hz120"
 
 /* The app's own log, beside the inis: every LOGI / LOGE line of the run, one

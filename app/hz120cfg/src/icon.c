@@ -162,7 +162,13 @@ static uint32_t *icon_decode(const char *tid)
 	static const char *const k_paths[] = {
 		APPMETA_DIR "/%s/icon0.png",        /* what the launcher shows     */
 		APPMETA_PRIV "/%s/icon0.png",
+		APPMETA_EXT "/%s/icon0.png",        /* the same, extended storage  */
+		APPMETA_PRIV_EXT "/%s/icon0.png",
+		APPMETA_EXT0 "/%s/icon0.png",       /* the drive itself            */
+		APPMETA_EXT1 "/%s/icon0.png",
 		APP_DIR "/%s/sce_sys/icon0.png",    /* the installed package copy  */
+		APP_DIR_EXT0 "/%s/sce_sys/icon0.png",
+		APP_DIR_EXT1 "/%s/sce_sys/icon0.png",
 	};
 	char   path[160];
 	size_t k;

@@ -13,7 +13,9 @@
  *
  * /user/appmeta is root-only on the console, so icon_prefetch() has to run
  * inside the GoldHEN credential window (goldhen.h); the caller owns that
- * window, exactly as it does for store_load().
+ * window, exactly as it does for store_load(). The folders tried per title are
+ * config.h's appmeta paths: internal storage first, then the `external` folder
+ * (and the /mnt/ext0 drive) a game on extended storage lives in.
  */
 
 /* Cached tile of `tid`: ICON_PX * ICON_PX opaque 0xAARRGGBB pixels, or NULL

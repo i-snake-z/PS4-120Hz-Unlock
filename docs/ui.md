@@ -6,10 +6,13 @@ Design notes for the **PS4 120Hz Unlock** screen: what the grid lists, the heade
 
 ## What the app lists
 
-The grid shows **games**, not every package on the console. `store.c` reads the
-title id of each `/user/appmeta` entry and its `CONTENT_ID` out of
-`/system_data/priv/appmeta/<TITLE_ID>/param.sfo`, and leaves the entry out when
-neither says "retail":
+The grid shows **games**, not every package on the console. `store.c` lists the
+folder names the console files as appmeta: `/user/appmeta/<TITLE_ID>` for
+internal storage, and `/user/appmeta/external/<TITLE_ID>` (the drive itself:
+`/mnt/ext0/user/appmeta`, `/mnt/ext1/user/appmeta`) for a game installed on a
+USB HDD formatted as extended storage. Each one's `TITLE` and `CONTENT_ID` come
+out of `/system_data/priv/appmeta[/external]/<TITLE_ID>/param.sfo`, and an entry
+is left out when neither says "retail":
 
 | package | title id | `CONTENT_ID` | listed |
 |---|---|---|---|
@@ -78,14 +81,14 @@ colour, the label in a lightened tint of it:
 - `NO GOLDHEN` (red) - only when GoldHEN's SDK syscall (500) does not answer at
   all. The app asks it twice: command 0 for the SDK version, then command 2
   (jailbreak) because that is the one the app actually needs to reach
-  `/user/appmeta` and `/data/hz120`. **GoldHEN 2.4b18 answers `-1` to command
-  0** - the plugin's own `sys_sdk_version()` logs `goldhen_sdk=0xffffffff` for
-  every title - so the version stays unknown (`0xffffffff`) and the badge stays
-  dark on a working install. The klog line reads
-  `goldhen=0xffffffff (cmd 0 silent, credential door ok)`. Every `LOGI` / `LOGE`
-  line of the app also goes to `/data/hz120/hz120cfg.log` (`log.c`, opened inside
-  the credential window, flushed line by line), so a run that ends in CE-34878-0
-  says how far it got without a PC listening on the klog port.
+  `/user/appmeta` (internal and extended storage) and `/data/hz120`. **GoldHEN
+  2.4b18 answers `-1` to command 0** - the plugin's own `sys_sdk_version()` logs
+  `goldhen_sdk=0xffffffff` for every title - so the version stays unknown
+  (`0xffffffff`) and the badge stays dark on a working install. The klog line
+  reads `goldhen=0xffffffff (cmd 0 silent, credential door ok)`. Every `LOGI` /
+  `LOGE` line of the app also goes to `/data/hz120/hz120cfg.log` (`log.c`, opened
+  inside the credential window, flushed line by line), so a run that ends in
+  CE-34878-0 says how far it got without a PC listening on the klog port.
 - `UPDATE 1.0.6` (yellow) - only while `build/latest.txt` names a newer build
   than this one (`remote.c`, `Env.upd`). It sits on the prompt screen too and
   stays for the rest of the session after **O** declines the offer; a restart

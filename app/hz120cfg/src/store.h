@@ -32,8 +32,10 @@ typedef struct {
 	                        * draws the PRESET tag from it (ui.c). */
 } Title;
 
-/* Games installed on the console (plus any title that already has an ini or a
- * plugins.ini line), A to Z by the name on the card (order_cmp in order.c).
+/* Games installed on the console - internal storage and a USB HDD formatted as
+ * extended storage alike (config.h lists where each keeps its appmeta) - plus
+ * any title that already has an ini or a plugins.ini line, A to Z by the name
+ * on the card (order_cmp in order.c).
  * Homebrew packages are left out unless set up already - see
  * STORE_HIDE_HOMEBREW in config.h. Returns the count, -1 if nothing could be
  * read at all. *dropped (may be NULL) takes the number of titles that did not
