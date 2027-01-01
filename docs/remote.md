@@ -369,10 +369,17 @@ opened (no rebuild, no FTP of the app - the file is the switch).
 ```
 https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/games/index.txt
 https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/games/<TID>/<TID>.ini
+https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/games/<TID>/<TID>.xml
 https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/build/latest.txt
 https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/build/hz120.prx
 https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/build/IV0000-HZCF00001_00-HZ120CFG00000000.pkg
 ```
+
+`REMOTE_BASE` is the branch the app reads all of them from. While the GoldHEN
+patch half was being tried, that was the `goldhen-patch` branch (a build of that
+tree can be pointed at a working branch without touching `main`); the merge
+commit sets it back to `main`, and a released build never has anything else
+there.
 
 ---
 

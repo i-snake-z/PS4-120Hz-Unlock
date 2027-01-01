@@ -125,8 +125,14 @@
  *                             not there at all (main.c)
  *
  * REMOTE_BASE has to end in '/'. Change the branch here if the repo's default
- * branch ever moves off main. */
-#define REMOTE_BASE     "https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/main/"
+ * branch ever moves off main.
+ *
+ * PROVISIONAL (branch goldhen-patch, 2027-01-01): the base points at the
+ * branch that carries the GoldHEN patch half of a preset (games/<TID>/<TID>.xml
+ * + gamever=/patchname=), so a build of this tree can be tried on the console
+ * before the branch is merged. It goes back to main in the merge commit - do
+ * not release a build with this line pointing anywhere else. */
+#define REMOTE_BASE     "https://raw.githubusercontent.com/i-snake-z/PS4-120Hz-Unlock/goldhen-patch/"
 
 /* What hangs under that base (remote.c joins the two). */
 #define REMOTE_INDEX_PATH    "games/index.txt"

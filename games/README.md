@@ -8,14 +8,14 @@ for each game, and the place to add the next title.
 | Folder | Game | Title ID | `.ini` (this plugin) | `.xml` (GoldHEN patch) | Result |
 |---|---|---|---|---|---|
 | [`CUSA07707/`](CUSA07707/) | Baja: Edge of Control HD 01.00 | `CUSA07707` | `hz120=1 cap=120` | - | 90-100 fps, no patch |
-| [`CUSA03173/`](CUSA03173/) | Bloodborne 01.09 | `CUSA03173` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
+| [`CUSA03173/`](CUSA03173/) | Bloodborne 01.09 | `CUSA03173` | `hz120=1 cap=40` | `CUSA03173.xml` | needs GoldHEN's *60 FPS (With Deltatime)* patch first; locked at 40 fps |
 | [`CUSA57547/`](CUSA57547/) | Call of Duty: Black Ops 01.08 | `CUSA57547` | `hz120=1 cap=60` | - | locked at 60 fps, no patch; cap 120 does not work on this title, 60 fps on 120 Hz still has lower input lag than 60 Hz |
 | [`CUSA20499/`](CUSA20499/) | Cuphead 01.04 | `CUSA20499` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA13795/`](CUSA13795/) | Crash Team Racing Nitro-Fueled 01.21 | `CUSA13795` | `hz120=1 cap=40` | - | locked at 40 fps, no patch |
 | [`CUSA07439/`](CUSA07439/) | DARK SOULS III: The Fire Fades Edition 01.03 | `CUSA07439` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 | [`CUSA10484/`](CUSA10484/) | Dead Cells 01.51 | `CUSA10484` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA26506/`](CUSA26506/) | Disco Elysium 01.24 | `CUSA26506` | `hz120=1 cap=60` | - | 60 fps with cap 60, no patch |
-| [`CUSA18723/`](CUSA18723/) | Elden Ring 01.24 | `CUSA18723` | `hz120=1 cap=40` | - | needs GoldHEN's *60 FPS (normal PS4)* + *resolution fix 1080p (PS4 Pro)* patches first; mostly locked at 40 fps, turn the forced 1080p off for 30-40 fps and better graphics, still smoother on 120 Hz |
+| [`CUSA18723/`](CUSA18723/) | Elden Ring 01.24 | `CUSA18723` | `hz120=1 cap=40` | `CUSA18723.xml` | needs GoldHEN's *60 FPS* + *Resolution: 1080p (PS4 Pro)* patches first; mostly locked at 40 fps, turn the forced 1080p off for 30-40 fps and better graphics, still smoother on 120 Hz |
 | [`CUSA13323/`](CUSA13323/) | Ghost of Tsushima: Director's Cut 02.24 | `CUSA13323` | `hz120=1 cap=40` | - | holds about 40 fps in the opening cutscene, around 30 fps in gameplay, no patch |
 | [`CUSA57767/`](CUSA57767/) | God of War Sons of Sparta 01.01 | `CUSA57767` | `hz120=1 cap=120` | - | runs between 90 and 120 fps, no patch |
 | [`CUSA27387/`](CUSA27387/) | Hades 01.03 | `CUSA27387` | `hz120=1 cap=120` | - | 120 fps, no patch |
@@ -23,13 +23,13 @@ for each game, and the place to add the next title.
 | [`CUSA13632/`](CUSA13632/) | Hollow Knight 01.02 | `CUSA13632` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA39420/`](CUSA39420/) | Hollow Knight: Silksong 01.11 | `CUSA39420` | `hz120=1 cap=120` | - | 120 fps, no patch |
 | [`CUSA11275/`](CUSA11275/) | Horizon Chase Turbo 02.50 | `CUSA11275` | `hz120=1 cap=120` | - | 120 fps, no patch |
-| [`CUSA10211/`](CUSA10211/) | Horizon Zero Dawn 01.54 | `CUSA10211` | `hz120=1 cap=120` | - | needs GoldHEN's *Unlock FPS* patch first; 30 fps, 40 looking at the sky |
+| [`CUSA10211/`](CUSA10211/) | Horizon Zero Dawn 01.54 | `CUSA10211` | `hz120=1 cap=120` | `CUSA10211.xml` | needs GoldHEN's *60 FPS Unlock* patch first; 30 fps, 40 looking at the sky |
 | [`CUSA00265/`](CUSA00265/) | Minecraft 03.43 | `CUSA00265` | `hz120=1 cap=120` | - | 60-80 fps in game, 120 fps in the menus, no patch |
-| [`CUSA15090/`](CUSA15090/) | Need for Speed: Heat 01.07 | `CUSA15090` | `hz120=1 cap=120` | - | needs GoldHEN's *Unlock FPS* patch first; 35-40 fps, 50-52 at times |
+| [`CUSA15090/`](CUSA15090/) | Need for Speed: Heat 01.07 | `CUSA15090` | `hz120=1 cap=120` | `CUSA15090.xml` | needs GoldHEN's *60 FPS* patch first; 35-40 fps, 50-52 at times |
 | [`CUSA23265/`](CUSA23265/) | Need for Speed: Hot Pursuit Remastered 01.03 | `CUSA23265` | `hz120=1 cap=60` | - | the game's Performance mode (1080p @ 60) holds a locked 60 fps, no patch |
-| [`CUSA01073/`](CUSA01073/) | Ratchet & Clank 01.09 | `CUSA01073` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
-| [`CUSA36843/`](CUSA36843/) | Red Dead Redemption 01.03 | `CUSA36843` | `hz120=1 cap=40` | - | needs GoldHEN's *60 FPS* + *1080p (Pro)* patches first; locked at 40 fps, 120 Hz alone (cap 60) feels smoother than a 60 Hz output |
-| [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 01.29 | `CUSA03041` | `hz120=1 cap=40` | - | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
+| [`CUSA01073/`](CUSA01073/) | Ratchet & Clank 01.09 | `CUSA01073` | `hz120=1 cap=40` | `CUSA01073.xml` | needs GoldHEN's *60 FPS Unlock* patch first; locked at 40 fps |
+| [`CUSA36843/`](CUSA36843/) | Red Dead Redemption 01.03 | `CUSA36843` | `hz120=1 cap=40` | `CUSA36843.xml` | needs GoldHEN's *60 FPS* + *1080p for PS4 Pro on 4K Display* patches first; locked at 40 fps, 120 Hz alone (cap 60) feels smoother than a 60 Hz output |
+| [`CUSA03041/`](CUSA03041/) | Red Dead Redemption 2 01.29 | `CUSA03041` | `hz120=1 cap=40` | `CUSA03041.xml` | needs GoldHEN's *Unlock FPS* patch first; locked at 40 fps |
 | [`CUSA12047/`](CUSA12047/) | Sekiro: Shadows Die Twice 01.00 | `CUSA12047` | `hz120=1 cap=40` | - | already unlocked on PS4 Pro; more stable at 40 fps, 120 Hz alone (cap 120) feels smoother |
 | [`CUSA17576/`](CUSA17576/) | Spirit of the North 01.07 | `CUSA17576` | `hz120=1 cap=40` | - | targets 60 fps but runs 45-55; holds 40 fps, no patch |
 | [`CUSA08652/`](CUSA08652/) | Wreckfest 02.22 | `CUSA08652` | `hz120=1 cap=120` | - | 90-100 fps, no patch; about 50-60 fps in a race against 23 opponents |
