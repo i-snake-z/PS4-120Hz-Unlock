@@ -9,8 +9,12 @@
  * raw HTTPS of net.c:
  *
  *   games/index.txt            "TITLE_ID hz120 cap" per title that has measured
- *                              settings in games/ - read once at startup; a
- *                              title in it is the PRESET tag on its card
+ *                              settings in games/ and, for a title that also
+ *                              needs a GoldHEN patch, " ... GAMEVER PATCH",
+ *                              read once at startup; a title in it gets the
+ *                              PRESET tag on its card and, when the line names
+ *                              a patch, the PATCH tag as well (main.c
+ *                              patch_mark looks the console's copy up)
  *   games/<TID>/<TID>.ini      one title's settings - fetched when Triangle is
  *                              pressed (remote_preset_fetch, parsed by the
  *                              plugin's own hzcfg_parse so the two always agree
@@ -34,10 +38,19 @@
 /* Titles the index can carry (games/ has five today; room for a lot more). */
 #define REMOTE_MAX_PRESETS 128
 
+/* The GoldHEN half: up to REMOTE_MAX_PATCH patch names of REMOTE_PATCH_LEN - 1
+ * characters each (GoldHEN's own labels carry spaces and brackets - "60 FPS
+ * (With Deltatime)"), listed in the order the ini lists them. */
+#define REMOTE_MAX_PATCH 3
+#define REMOTE_PATCH_LEN 64
+
 typedef struct {
 	char tid[10];
 	int  hz120;
 	int  cap;
+	char gamever[16];                         /* gamever=01.29, "" = not given */
+	char patchname[REMOTE_MAX_PATCH][REMOTE_PATCH_LEN];
+	int  npatches;                            /* 0 = this preset needs no patch */
 } RemotePreset;
 
 /* The newest published build, out of build/latest.txt. */
@@ -59,18 +72,14 @@ int remote_index_count(void);
 /* 1 = `tid` has a recommended preset; its values in *hz120 / *cap. */
 int remote_index_find(const char *tid, int *hz120, int *cap);
 
-/* Add (or update) one entry: after remote_preset_fetch() succeeded the title
- * has a preset even if games/index.txt was never read (started offline, came
- * online later) - so the tag and the next check of the card know it too. */
-void remote_index_remember(const char *tid, int hz120, int cap);
+/* The whole index line of `tid` (preset + GoldHEN half), NULL when the repo
+ * has no preset for it. The pointer stays valid until the next index load. */
+const RemotePreset *remote_index_entry(const char *tid);
 
 /* Everything one games/<TID>/<TID>.ini says. hz120/cap are the preset proper;
  * the rest is the GoldHEN half (goldpatch.c), and an ini with neither line is a
  * complete preset too - npatches == 0 then, and the app never asks about a
  * patch. Up to REMOTE_MAX_PATCH patches, listed in file order. */
-#define REMOTE_MAX_PATCH 3
-#define REMOTE_PATCH_LEN 64
-
 typedef struct {
 	int  hz120;
 	int  cap;
@@ -78,6 +87,14 @@ typedef struct {
 	char patchname[REMOTE_MAX_PATCH][REMOTE_PATCH_LEN];
 	int  npatches;
 } RemoteIni;
+
+/* Add (or update) one entry: after remote_preset_fetch() succeeded the title
+ * has a preset even if games/index.txt was never read (started offline, came
+ * online later) - so the tags and the next check of the card know it too. The
+ * GoldHEN half (gamever=, patchname=) comes in with `ini` (NULL = leave it as
+ * the index had it); `cap` is the value the card took, already snapped to a
+ * step the app offers. */
+void remote_index_remember(const char *tid, int hz120, int cap, const RemoteIni *ini);
 
 /* GET games/<tid>/<tid>.ini and parse it. 0 = got it; NET_ERR_STATUS for 404
  * (no preset for that title); other NET_ERR_* for the transport. */

@@ -52,6 +52,16 @@ MSG_LINE = 900        # the message line runs to the "PAGE x / y" label at about
                       # 1650 px; English's longest message is 693 px, the rest
                       # is room for the longer languages
 
+# The card's tag row (config.h TILE_TAG_*): 404 px across the top of the card,
+# TILE_TAG_PAD of padding each side, TILE_TAG_GAP between the two tags. The
+# PRESET tag (tag_preset / tag_preset_ok) and the GoldHEN one (tag_patch_*)
+# share the row, so the widest of each has to fit together - check() tests the
+# pair, TAG_MAX what one of them may take alone.
+TAG_ROW = 404
+TAG_PAD = 8
+TAG_GAP = 8
+TAG_MAX = 210
+
 # key -> (font, most pixels it may take). Only the keys with a place of their
 # own are listed; everything else is measured against the message line.
 WIDTH = {
@@ -73,7 +83,11 @@ WIDTH = {
     'hint_preset':          ('sb', FOOT_CELL),
     'hint_move':            ('sb', FOOT_CELL),
     'hint_exit':            ('sb', FOOT_CELL),
-    'tag_preset':           ('xs', 86),    # right of the widest title id
+    'tag_preset':           ('xs', TAG_MAX),   # the card's tag row, see check()
+    'tag_preset_ok':        ('xs', TAG_MAX),
+    'tag_patch_needed':     ('xs', TAG_MAX),
+    'tag_patch_off':        ('xs', TAG_MAX),
+    'tag_patch_on':         ('xs', TAG_MAX),
     'st_120_on':            ('sb', CARD_TEXT),
     'st_120_off':           ('sb', CARD_TEXT),
     'st_no_trust':          ('sb', CARD_TEXT),
@@ -297,9 +311,18 @@ def check(tag, tab, lines, master, blocks, adv):
                 if w > maxw:
                     errs.append('%s:%d: %s is %d px at font_%s, its place holds %d'
                                 % (src, lines[key], key, w, size, maxw))
-        if key == 'tag_preset_ok' and text_w(blocks, adv, 'xs', value) > 86:
-            notes.append('%s: %s is wider than the tag room - the card shows '
-                         'tag_preset there instead' % (src, key))
+    # the card's tag row: the widest PRESET tag next to the widest PATCH one
+    pre = [k for k in ('tag_preset', 'tag_preset_ok') if k in tab]
+    pat = [k for k in ('tag_patch_needed', 'tag_patch_off', 'tag_patch_on')
+           if k in tab]
+    if pre and pat:
+        w = (max(text_w(blocks, adv, 'xs', tab[k]) for k in pre) + 2 * TAG_PAD +
+             TAG_GAP +
+             max(text_w(blocks, adv, 'xs', tab[k]) for k in pat) + 2 * TAG_PAD)
+        if w > TAG_ROW:
+            errs.append('%s: the widest preset tag and the widest patch tag are '
+                        '%d px together, the card tag row holds %d'
+                        % (src, w, TAG_ROW))
     # the card's state line 1: "120 HZ ON" + 12 px + the trust word, one line
     for k in ('st_no_trust', 'st_this_tv', 'st_other_tv'):
         if 'st_120_on' in tab and k in tab:

@@ -23,13 +23,16 @@ page_label = PAGINA %d / %d
 # piede
 hint_enable = ATTIVA / DISATTIVA
 hint_cap = LIMITE MENO / PIÙ
-hint_preset = PRENDI PROFILO
+hint_preset = PRENDI PROFILO / PATCH
 hint_move = MUOVI
 hint_exit = ESCI
 
 # scheda
-tag_preset = PROFILO
-tag_preset_ok = PROFILO OK
+tag_preset = PROFILO DISPONIBILE
+tag_preset_ok = PROFILO APPLICATO
+tag_patch_needed = PATCH RICHIESTO
+tag_patch_off = PATCH SPENTO
+tag_patch_on = PATCH ATTIVO
 st_120_on = 120HZ SÌ
 st_120_off = 120HZ NO
 st_no_trust = NO TRUST

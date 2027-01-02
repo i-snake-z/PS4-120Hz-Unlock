@@ -36,13 +36,16 @@ page_label = PAGE %d / %d
 # --- footer hints (one per button, inside a 360 px cell) --------------------
 hint_enable = ENABLE / DISABLE
 hint_cap = CAP LOWER / HIGHER
-hint_preset = GET PRESET
+hint_preset = GET PRESET / PATCH
 hint_move = MOVE
 hint_exit = EXIT
 
 # --- card -------------------------------------------------------------------
-tag_preset = PRESET
-tag_preset_ok = PRESET OK
+tag_preset = PRESET AVAILABLE
+tag_preset_ok = PRESET APPLIED
+tag_patch_needed = PATCH NEEDED
+tag_patch_off = PATCH DISABLED
+tag_patch_on = PATCH ENABLED
 st_120_on = 120 HZ ON
 st_120_off = 120 HZ OFF
 st_no_trust = NO TRUST

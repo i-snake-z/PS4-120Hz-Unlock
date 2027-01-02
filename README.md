@@ -28,7 +28,8 @@ enabled starts, and the shell's own 2160p60 is back the moment the game closes
 - **`app/hz120cfg` - "PS4 120Hz Unlock"** - the settings app. It lists your games
   as cards: **X** turns 120 Hz on/off for the selected game, **R1 / L1** step the
   frame-rate cap, **Triangle** applies the settings measured for a game (the
-  **`PRESET`** tag, from [games/](games/README.md)), **O** exits. All it does is
+  **`PRESET AVAILABLE`** / **`PATCH NEEDED`** tags, from
+  [games/](games/README.md)), **O** exits. All it does is
   write two text files (`/data/hz120/<TITLE_ID>.ini` and the title's line in
   `/data/GoldHEN/plugins.ini`); it never changes the display itself. From the
   repo over HTTPS it also installs the plugin when it is missing and offers a
@@ -332,7 +333,7 @@ down (OFF / 30 / 40 / 60 / 120 fps), **O** to exit.
 |----------|------|
 | X        | 120 Hz on/off for the selected game |
 | L1 / R1  | frame-rate cap: R1 higher, L1 lower |
-| Triangle | apply the repo's recommended settings for the selected game (needs the `PRESET` tag) |
+| Triangle | apply the repo's recommended settings for the selected game (needs the `PRESET AVAILABLE` tag; also offers the GoldHEN patch when the preset names one) |
 | d-pad    | move the cursor between games |
 | O        | exit |
 
@@ -343,13 +344,18 @@ app could not fetch it either - copy it by hand
 ([step 2](#2-no-internet-on-the-console-copy-the-plugin-by-hand)).
 
 A card whose game has a measured `.ini` in [games/](games/README.md) carries a
-**`PRESET`** tag: **Triangle** fetches `games/<TITLE_ID>/<TITLE_ID>.ini`, writes
-its `hz120=` / `cap=` and stamps `trust=` for your TV. A preset that also names
-a **GoldHEN patch** (the *Needs first* column of the table below: RDR2's *Unlock
-FPS*, Bloodborne's *60 FPS (With Deltatime)*, ...) gets one more panel right
-after that - **X** puts the patch in place (from `games/<TITLE_ID>/<TITLE_ID>.xml`
-in the repo when the console has none) and switches it on, **O** leaves
-`/data/GoldHEN` alone. The `.ini` half is already written either way. When the
+**`PRESET AVAILABLE`** tag (yellow) across its top: **Triangle** fetches
+`games/<TITLE_ID>/<TITLE_ID>.ini`, writes its `hz120=` / `cap=` and stamps
+`trust=` for your TV - after that the tag reads **`PRESET APPLIED`** (teal). A
+preset that also names a **GoldHEN patch** (the *Needs first* column of the
+table below: RDR2's *Unlock FPS*, Bloodborne's *60 FPS (With Deltatime)*, ...)
+says where your console stands in a second tag next to it - **`PATCH NEEDED`**
+(yellow: the patch has to come from the repo), **`PATCH DISABLED`** (red: on the
+console but switched off) or **`PATCH ENABLED`** (teal) - and gets one more panel
+right after the `.ini` half - **X** puts the patch in place (from
+`games/<TITLE_ID>/<TITLE_ID>.xml` in the repo when the console has none) and
+switches it on, **O** leaves `/data/GoldHEN` alone. The `.ini` half is already
+written either way. When the
 repo names a newer build, the first screen offers it: **X** downloads the plugin
 and the `.pkg` (sizes and sha256 checked), and the package is installed by hand
 through **Settings -> Package Installer**. Everything the app fetches - presets,
@@ -422,7 +428,7 @@ v0.5.4, GNU make, Git and a checkout of the
 .\build.ps1 -Target plugin # just hz120.prx
 .\build.ps1 -Target cfg    # just the settings app + .pkg
 python tools\mkbuild.py    # build/: the two artefacts + latest.txt, the update the app offers
-python tools\mkgames.py    # games/index.txt from the games/ folders, for the PRESET tags
+python tools\mkgames.py    # games/index.txt from the games/ folders, for the PRESET/PATCH tags
 ```
 
 ---
@@ -434,10 +440,10 @@ python tools\mkgames.py    # games/index.txt from the games/ folders, for the PR
 | `tools/deploy.py` | copies `hz120.prx` to the console over FTP, edits `plugins.ini`, writes `<TITLE_ID>.ini` - sets up one game without the app |
 | `tools/klogrec.py` | records the console's klog (TCP 3232) |
 | `tools/pkgcheck.py` | checks a `.pkg`, hashes the eboot, verifies the console's copy over FTP |
-| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..7.png`; `--lang de` for another language |
+| `tools/uipreview.py` | draws the app's screens on the PC (no console needed) -> `logs/preview1..10.png`; `--lang de` for another language |
 | `tools/mkfont.py` | regenerates the app's bitmap font |
 | `tools/mklang.py` | compiles `app/hz120cfg/lang/*.txt` into the app's string table, checking `%` specifiers, glyphs and fit |
-| `tools/mkgames.py` | writes `games/index.txt` from the `games/` folders (the app's `PRESET` tags) |
+| `tools/mkgames.py` | writes `games/index.txt` from the `games/` folders (the app's `PRESET` and `PATCH` tags) |
 | `tools/ghpatch.py` | checks a `games/<TID>/<TID>.xml` against its `.ini` (`gamever=`/`patchname=`, title id, GoldHEN's settings-file name); `--host` compares with the console |
 | `tools/mkbuild.py` | writes `build/` + `latest.txt` from the artefacts `build.ps1` made (the app's update check) |
 | `tools/dt_sites.py` | scans an eboot dump (written by the plugin's `/data/hz120/dump` marker) for the `1/60` and `60.0` immediates -> a site list |
@@ -459,11 +465,12 @@ install, klog and FTP - [ui.md](docs/ui.md) - the app's design -
 
 [games/](games/README.md) holds one folder per title tested: the `.ini` that
 worked on it (ready to copy to `/data/hz120/`) and any GoldHEN patch that belongs
-with it (`/data/GoldHEN/patches/xml/`). Those titles get the `PRESET` tag in the
-app, so **Triangle** applies them straight from the repo - no FTP, no copy. Where
-a title needs a GoldHEN patch, the folder also holds that patch as
+with it (`/data/GoldHEN/patches/xml/`). Those titles get the `PRESET AVAILABLE`
+tag in the app, so **Triangle** applies them straight from the repo - no FTP, no
+copy. Where a title needs a GoldHEN patch, the folder also holds that patch as
 `<TITLE_ID>.xml` and the `.ini` names it (`gamever=`, `patchname=`), so the app
-offers it too: the whole setup - 120 Hz cap and patch - from one press.
+offers it too (and the card shows `PATCH NEEDED` / `PATCH DISABLED` /
+`PATCH ENABLED`): the whole setup - 120 Hz cap and patch - from one press.
 
 ---
 

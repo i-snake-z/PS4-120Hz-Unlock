@@ -24,13 +24,16 @@ page_label = PAGE %d / %d
 # pied
 hint_enable = ACTIVER / DÉSACTIVER
 hint_cap = LIMITE MOINS / PLUS
-hint_preset = OBTENIR PROFIL
+hint_preset = OBTENIR PROFIL / PATCH
 hint_move = DÉPLACER
 hint_exit = QUITTER
 
 # carte
-tag_preset = PROFIL
-tag_preset_ok = PROFIL OK
+tag_preset = PROFIL DISPONIBLE
+tag_preset_ok = PROFIL APPLIQUE
+tag_patch_needed = PATCH REQUIS
+tag_patch_off = PATCH DESACTIVE
+tag_patch_on = PATCH ACTIVE
 st_120_on = 120HZ ON
 st_120_off = 120HZ OFF
 st_no_trust = TRUST KO

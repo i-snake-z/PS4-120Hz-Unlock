@@ -287,16 +287,26 @@
 #define TILE_ICON_R    16
 #define TILE_TEXT_X    172         /* TILE_ICON_X + ICON_PX + 2 * TILE_ICON_PAD + 10 */
 #define TILE_TEXT_W    (LAY_TILE_W - TILE_TEXT_X - 18)
-#define TILE_TITLE_Y0  26
-#define TILE_TITLE_DY  37         /* FONT_M line pitch (its cell is 43 rows;    */
-                                   /* the extra 6 are the descender rows)         */
-#define TILE_TID_Y     112
-#define TILE_STATE1_Y  152
-#define TILE_STATE2_Y  190
-/* The PRESET tag (ui.c, draw_tag) rides on the title-id row, right of the id:
- * a small pill, `TILE_TAG_H` high, `TILE_TAG_PAD` of padding each side. */
+#define TILE_TITLE_Y0  40
+#define TILE_TITLE_DY  35         /* FONT_M line pitch (its cell is 43 rows;    */
+                                   /* the extra 6 are the descender rows) - 35 so */
+                                   /* two lines clear the tag row above them      */
+#define TILE_TID_Y     120
+#define TILE_STATE1_Y  158
+#define TILE_STATE2_Y  194
+/* The tags (ui.c, draw_tag) have a row of their own across the top of the card,
+ * above the icon and the name: the PRESET one (PRESET AVAILABLE / PRESET
+ * APPLIED) and the GoldHEN patch one (PATCH NEEDED / PATCH DISABLED / PATCH
+ * ENABLED). There the row is TILE_TAG_W wide - the whole card, not the 242 px
+ * text column the tag used to share with the title id - so the longer words
+ * fit, both tags fit together, and the id row stays clean. A tag is a small
+ * pill, TILE_TAG_H high, TILE_TAG_PAD of padding each side, TILE_TAG_GAP of
+ * air between two of them. */
+#define TILE_TAG_Y     10
 #define TILE_TAG_H     26
-#define TILE_TAG_PAD   10
+#define TILE_TAG_PAD   8
+#define TILE_TAG_GAP   8
+#define TILE_TAG_W     (LAY_TILE_W - 2 * TILE_ICON_X)   /* 404 px */
 /* A title that fits on one line drops into the second title slot and the three
  * rows under it come up, so the ink of a one-line card spans 46..194 - the
  * same rhythm as a two-line card instead of a hole under the name. */

@@ -11,7 +11,9 @@ without an icon exercise the letter-tile fallback.
     python tools/uipreview.py
     python tools/uipreview.py --lang pt-BR    -> logs/previewN_pt-BR.png
 
-Output: logs/preview1.png (cursor on the first card + a message, PRESET tags)
+Output: logs/preview1.png (cursor on the first card + a message, the tag row:
+        PRESET AVAILABLE + PATCH NEEDED, PRESET AVAILABLE + PATCH DISABLED,
+        PRESET APPLIED + PATCH ENABLED)
         logs/preview2.png (second page, no message)
         logs/preview3.png (nothing found, TV/plugin unknown)
         logs/preview4.png (a full list of STORE_MAX_TITLES cards, last page)

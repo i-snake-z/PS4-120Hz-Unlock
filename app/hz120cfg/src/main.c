@@ -447,6 +447,50 @@ static int patch_switch(const GhPatch *gp)
 	return r;
 }
 
+/* What the card's PATCH tag says (store.h, Title.patch), read off the console
+ * with the same lookup the patch panel runs: for every patch the preset names
+ * (games/index.txt carries them, remote.c), the xml in /data/GoldHEN/patches
+ * has to hold one for the preset's version - gamever= when the ini has one,
+ * else the installed APP_VER - and its settings file has to say 1.
+ *
+ *   1 "PATCH NEEDED"    nothing on the console for this version yet
+ *   2 "PATCH DISABLED"  the patch is there, off
+ *   3 "PATCH ENABLED"   there and on
+ *
+ * Any patch missing means NEEDED, even when another of the preset's patches is
+ * on: that is the state a Triangle press would still have something to do in.
+ * Called for every title once the index is in, and again for the card after a
+ * Triangle press - nothing else in the app touches /data/GoldHEN. */
+static void patch_mark(Title *t)
+{
+	const RemotePreset *p = remote_index_entry(t->tid);
+	const char         *ver;
+	int                 i, off = 0;
+
+	t->patch = 0;
+	if (p == NULL || p->npatches == 0)
+		return;
+	ver = p->gamever[0] != 0 ? p->gamever : t->ver;
+	t->patch = 3;
+	for (i = 0; i < p->npatches; i++) {
+		GhPatch gp;
+		int     r = patch_probe(t->tid, p->patchname[i], ver, &gp);
+
+		if (r != GH_OK) {          /* no xml, or no such patch for `ver` */
+			LOGI("patch: %s: %s: not on the console (%d)", t->tid,
+			     p->patchname[i], r);
+			t->patch = 1;
+			break;
+		}
+		if (!gp.on)
+			off = 1;
+	}
+	if (t->patch == 3 && off)
+		t->patch = 2;
+	LOGI("patch: %s: %s", t->tid,
+	     t->patch == 3 ? "enabled" : t->patch == 2 ? "disabled" : "needed");
+}
+
 /* One frame of the patch panel on the ring - the same flip the grid and the
  * update panel use, so the loop's `index` is never out of step. */
 static void patch_show(Upd *u, const char *line, const char *line2, const char *yes,
@@ -831,8 +875,10 @@ int main(void)
 		int mr;
 
 		(void)remote_index_load();
-		for (int i = 0; i < n; i++)
+		for (int i = 0; i < n; i++) {
 			preset_mark(&list[i], &env);
+			patch_mark(&list[i]);
+		}
 		mr = remote_update_check(&updb, APP_VERSION);
 
 		/* The plugin is not in /data/GoldHEN/plugins at all: put the repo's
@@ -1037,7 +1083,7 @@ int main(void)
 					t->cap = ui_cap_cycle[ui_cap_index(ini.cap)];
 					t->trust = t->hz120 && env.has_edid ? env.edid : 0;
 					if (apply_title(t) == 0) {
-						remote_index_remember(t->tid, t->hz120, t->cap);
+						remote_index_remember(t->tid, t->hz120, t->cap, &ini);
 						if (t->hz120 && t->trust == 0)
 							snprintf(msg, sizeof(msg),
 							         tr(STR_MSG_PRESET_TV_UNKNOWN), t->tid);
@@ -1060,6 +1106,7 @@ int main(void)
 						snprintf(msg, sizeof(msg), tr(STR_MSG_WRITE_FAILED), t->tid);
 					}
 					preset_mark(t, &env);
+					patch_mark(t);   /* patch_flow may have switched it on */
 				}
 				dirty = 1;
 			}

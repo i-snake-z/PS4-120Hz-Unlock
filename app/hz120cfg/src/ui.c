@@ -246,6 +246,30 @@ static int draw_tag(uint8_t *fb, int x, int y, const char *s, uint32_t sw, uint3
 	return x + w;
 }
 
+/* What a card's two tags say, out of store.h's Title.preset / Title.patch:
+ *
+ *   preset 1  yellow  PRESET AVAILABLE   Triangle would change this card
+ *   preset 2  green   PRESET APPLIED     the card already is the recommendation
+ *   patch  1  yellow  PATCH NEEDED       nothing on the console for this version
+ *   patch  2  red     PATCH DISABLED     the patch is there but switched off
+ *   patch  3  green   PATCH ENABLED      there and on
+ *
+ * Yellow is "the app has something to do here" in both cases, green is "this is
+ * as it should be", and the one red state is a GoldHEN patch the console has
+ * and does not apply - the one that silently costs the frames. */
+static const struct {
+	uint32_t col;      /* the tag's own colour (mix = fill / frame)     */
+	uint32_t tx;       /* the label's                                  */
+	int      text;     /* STR_TAG_*                                    */
+} k_tag[6] = {
+	{ 0,             0,            0 },
+	{ COL_YELLOW,    COL_YELLOW_TX, STR_TAG_PRESET },
+	{ COL_TEAL,      COL_TEAL_TX,   STR_TAG_PRESET_OK },
+	{ COL_YELLOW,    COL_YELLOW_TX, STR_TAG_PATCH_NEEDED },
+	{ COL_RED,       COL_RED_TX,    STR_TAG_PATCH_OFF },
+	{ COL_TEAL,      COL_TEAL_TX,   STR_TAG_PATCH_ON },
+};
+
 /* The title's first letter, for a card whose icon is missing or refused. */
 static void draw_letter(uint8_t *fb, int x, int y, const Title *t, uint32_t col)
 {
@@ -307,24 +331,29 @@ static void draw_card(uint8_t *fb, const Title *t, int x, int y, int selected, c
 
 	gfx_text(fb, tx, y + TILE_TID_Y + dy, FONT_S, t->tid, COL_DIM);
 
-	/* the repo has settings for this title (games/index.txt, remote.c): a tag
-	 * right of the title id - teal "PRESET" when Triangle would change the
-	 * card, a quieter "PRESET OK" when the card already is the recommendation.
-	 * The wording drops to the short one if the id was unusually wide and the
-	 * longer label would run out of the text column. */
-	if (t->preset) {
-		int py = y + TILE_TID_Y + dy + k_cap_mid[FONT_S] - TILE_TAG_H / 2;
-		int px = tx + gfx_text_w(FONT_S, t->tid) + 10;
-		int avail = tx + TILE_TEXT_W - px;
-		const char *word = t->preset == 1 ? tr(STR_TAG_PRESET) : tr(STR_TAG_PRESET_OK);
+	/* the tags, on the row across the top of the card (config.h TILE_TAG_Y):
+	 * the repo's preset for this title (games/index.txt, remote.c) and, when
+	 * the preset names one, the GoldHEN patch the console needs. Both fit
+	 * side by side - the row is the whole card, 404 px - and one that would
+	 * not is dropped rather than drawn over its neighbour. */
+	{
+		int    px = x + TILE_ICON_X;
+		int    py = y + TILE_TAG_Y;
+		int    i, idx[2], k = 0, used = 0;
 
-		if (gfx_text_w(FONT_XS, word) + 2 * TILE_TAG_PAD > avail && t->preset == 2)
-			word = tr(STR_TAG_PRESET);
-		if (gfx_text_w(FONT_XS, word) + 2 * TILE_TAG_PAD <= avail) {
-			if (t->preset == 1)
-				draw_tag(fb, px, py, word, COL_TEAL, COL_TEAL_TX, top);
-			else
-				draw_tag(fb, px, py, word, COL_OFF, COL_DIM, top);
+		if (t->preset >= 1 && t->preset <= 2)
+			idx[k++] = (int)t->preset;
+		if (t->patch >= 1 && t->patch <= 3)
+			idx[k++] = 2 + (int)t->patch;
+		for (i = 0; i < k; i++) {
+			const char *word = tr(k_tag[idx[i]].text);
+			int         w = gfx_text_w(FONT_XS, word) + 2 * TILE_TAG_PAD;
+
+			if (used + w > TILE_TAG_W)
+				break;
+			draw_tag(fb, px, py, word, k_tag[idx[i]].col, k_tag[idx[i]].tx, top);
+			px = px + w + TILE_TAG_GAP;
+			used += w + TILE_TAG_GAP;
 		}
 	}
 

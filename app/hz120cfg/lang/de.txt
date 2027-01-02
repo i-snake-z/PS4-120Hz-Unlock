@@ -23,13 +23,16 @@ page_label = SEITE %d / %d
 # Fusszeile
 hint_enable = AKTIVIEREN / DEAKTIVIEREN
 hint_cap = LIMIT NIEDRIGER / HÖHER
-hint_preset = PROFIL HOLEN
+hint_preset = PROFIL / PATCH HOLEN
 hint_move = BEWEGEN
 hint_exit = BEENDEN
 
 # Karte
-tag_preset = PROFIL
-tag_preset_ok = PROFIL OK
+tag_preset = PROFIL VERFÜGBAR
+tag_preset_ok = PROFIL AKTIV
+tag_patch_needed = PATCH NÖTIG
+tag_patch_off = PATCH AUS
+tag_patch_on = PATCH AKTIV
 st_120_on = 120HZ AN
 st_120_off = 120HZ AUS
 st_no_trust = KEIN TRUST

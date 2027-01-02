@@ -24,13 +24,16 @@ page_label = PÁGINA %d / %d
 # rodape
 hint_enable = ATIVAR / DESATIVAR
 hint_cap = LIMITE MENOS / MAIS
-hint_preset = OBTER AJUSTE
+hint_preset = OBTER AJUSTE / PATCH
 hint_move = MOVER
 hint_exit = SAIR
 
 # cartao
-tag_preset = AJUSTE
-tag_preset_ok = AJUSTE OK
+tag_preset = AJUSTE DISPONÍVEL
+tag_preset_ok = AJUSTE APLICADO
+tag_patch_needed = PATCH NECESSÁRIO
+tag_patch_off = PATCH DESATIVADO
+tag_patch_on = PATCH ATIVADO
 st_120_on = 120HZ SIM
 st_120_off = 120HZ NÃO
 st_no_trust = SEM TRUST

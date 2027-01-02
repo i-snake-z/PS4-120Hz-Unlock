@@ -23,13 +23,16 @@ page_label = PÁGINA %d / %d
 # pie
 hint_enable = ACTIVAR / DESACTIVAR
 hint_cap = LÍMITE MENOS / MÁS
-hint_preset = OBTENER AJUSTE
+hint_preset = OBTENER AJUSTE / PARCHE
 hint_move = MOVER
 hint_exit = SALIR
 
 # tarjeta
-tag_preset = AJUSTE
-tag_preset_ok = AJUSTE OK
+tag_preset = AJUSTE DISPONIBLE
+tag_preset_ok = AJUSTE APLICADO
+tag_patch_needed = PARCHE NECESARIO
+tag_patch_off = PARCHE APAGADO
+tag_patch_on = PARCHE ACTIVADO
 st_120_on = 120HZ SÍ
 st_120_off = 120HZ NO
 st_no_trust = SIN TRUST

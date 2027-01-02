@@ -37,6 +37,14 @@ typedef struct {
 	                        * 2 = the card already is the recommendation.
 	                        * main.c fills it after the index is read; the card
 	                        * draws the PRESET tag from it (ui.c). */
+	int      patch;        /* the GoldHEN patch that preset names, and where the
+	                        * console stands (goldpatch.c): 0 = the preset names
+	                        * none, 1 = no patch for this version on the console
+	                        * ("PATCH NEEDED"), 2 = the xml is there but the
+	                        * patch is off ("PATCH DISABLED"), 3 = on
+	                        * ("PATCH ENABLED"). main.c patch_mark() fills it -
+	                        * at startup and after every Triangle press, the two
+	                        * places /data/GoldHEN can change under the app. */
 } Title;
 
 /* Games installed on the console - internal storage and a USB HDD formatted as

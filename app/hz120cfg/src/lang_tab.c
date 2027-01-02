@@ -26,11 +26,14 @@ static const char *const k_en[STR_COUNT] = {
 	"PAGE %d / %d", /* page_label */
 	"ENABLE / DISABLE", /* hint_enable */
 	"CAP LOWER / HIGHER", /* hint_cap */
-	"GET PRESET", /* hint_preset */
+	"GET PRESET / PATCH", /* hint_preset */
 	"MOVE", /* hint_move */
 	"EXIT", /* hint_exit */
-	"PRESET", /* tag_preset */
-	"PRESET OK", /* tag_preset_ok */
+	"PRESET AVAILABLE", /* tag_preset */
+	"PRESET APPLIED", /* tag_preset_ok */
+	"PATCH NEEDED", /* tag_patch_needed */
+	"PATCH DISABLED", /* tag_patch_off */
+	"PATCH ENABLED", /* tag_patch_on */
 	"120 HZ ON", /* st_120_on */
 	"120 HZ OFF", /* st_120_off */
 	"NO TRUST", /* st_no_trust */
@@ -104,11 +107,14 @@ static const char *const k_de[STR_COUNT] = {
 	"SEITE %d / %d", /* page_label */
 	"AKTIVIEREN / DEAKTIVIEREN", /* hint_enable */
 	"LIMIT NIEDRIGER / HÖHER", /* hint_cap */
-	"PROFIL HOLEN", /* hint_preset */
+	"PROFIL / PATCH HOLEN", /* hint_preset */
 	"BEWEGEN", /* hint_move */
 	"BEENDEN", /* hint_exit */
-	"PROFIL", /* tag_preset */
-	"PROFIL OK", /* tag_preset_ok */
+	"PROFIL VERFÜGBAR", /* tag_preset */
+	"PROFIL AKTIV", /* tag_preset_ok */
+	"PATCH NÖTIG", /* tag_patch_needed */
+	"PATCH AUS", /* tag_patch_off */
+	"PATCH AKTIV", /* tag_patch_on */
 	"120HZ AN", /* st_120_on */
 	"120HZ AUS", /* st_120_off */
 	"KEIN TRUST", /* st_no_trust */
@@ -182,11 +188,14 @@ static const char *const k_es[STR_COUNT] = {
 	"PÁGINA %d / %d", /* page_label */
 	"ACTIVAR / DESACTIVAR", /* hint_enable */
 	"LÍMITE MENOS / MÁS", /* hint_cap */
-	"OBTENER AJUSTE", /* hint_preset */
+	"OBTENER AJUSTE / PARCHE", /* hint_preset */
 	"MOVER", /* hint_move */
 	"SALIR", /* hint_exit */
-	"AJUSTE", /* tag_preset */
-	"AJUSTE OK", /* tag_preset_ok */
+	"AJUSTE DISPONIBLE", /* tag_preset */
+	"AJUSTE APLICADO", /* tag_preset_ok */
+	"PARCHE NECESARIO", /* tag_patch_needed */
+	"PARCHE APAGADO", /* tag_patch_off */
+	"PARCHE ACTIVADO", /* tag_patch_on */
 	"120HZ SÍ", /* st_120_on */
 	"120HZ NO", /* st_120_off */
 	"SIN TRUST", /* st_no_trust */
@@ -260,11 +269,14 @@ static const char *const k_fr[STR_COUNT] = {
 	"PAGE %d / %d", /* page_label */
 	"ACTIVER / DÉSACTIVER", /* hint_enable */
 	"LIMITE MOINS / PLUS", /* hint_cap */
-	"OBTENIR PROFIL", /* hint_preset */
+	"OBTENIR PROFIL / PATCH", /* hint_preset */
 	"DÉPLACER", /* hint_move */
 	"QUITTER", /* hint_exit */
-	"PROFIL", /* tag_preset */
-	"PROFIL OK", /* tag_preset_ok */
+	"PROFIL DISPONIBLE", /* tag_preset */
+	"PROFIL APPLIQUE", /* tag_preset_ok */
+	"PATCH REQUIS", /* tag_patch_needed */
+	"PATCH DESACTIVE", /* tag_patch_off */
+	"PATCH ACTIVE", /* tag_patch_on */
 	"120HZ ON", /* st_120_on */
 	"120HZ OFF", /* st_120_off */
 	"TRUST KO", /* st_no_trust */
@@ -338,11 +350,14 @@ static const char *const k_it[STR_COUNT] = {
 	"PAGINA %d / %d", /* page_label */
 	"ATTIVA / DISATTIVA", /* hint_enable */
 	"LIMITE MENO / PIÙ", /* hint_cap */
-	"PRENDI PROFILO", /* hint_preset */
+	"PRENDI PROFILO / PATCH", /* hint_preset */
 	"MUOVI", /* hint_move */
 	"ESCI", /* hint_exit */
-	"PROFILO", /* tag_preset */
-	"PROFILO OK", /* tag_preset_ok */
+	"PROFILO DISPONIBILE", /* tag_preset */
+	"PROFILO APPLICATO", /* tag_preset_ok */
+	"PATCH RICHIESTO", /* tag_patch_needed */
+	"PATCH SPENTO", /* tag_patch_off */
+	"PATCH ATTIVO", /* tag_patch_on */
 	"120HZ SÌ", /* st_120_on */
 	"120HZ NO", /* st_120_off */
 	"NO TRUST", /* st_no_trust */
@@ -416,11 +431,14 @@ static const char *const k_nl[STR_COUNT] = {
 	"PAGINA %d / %d", /* page_label */
 	"AAN / UIT", /* hint_enable */
 	"LIMIET LAGER / HOGER", /* hint_cap */
-	"PROFIEL HALEN", /* hint_preset */
+	"PROFIEL / PATCH HALEN", /* hint_preset */
 	"VERPLAATSEN", /* hint_move */
 	"STOPPEN", /* hint_exit */
-	"PROFIEL", /* tag_preset */
-	"PROFIEL OK", /* tag_preset_ok */
+	"PROFIEL BESCHIKBAAR", /* tag_preset */
+	"PROFIEL TOEGEPAST", /* tag_preset_ok */
+	"PATCH NODIG", /* tag_patch_needed */
+	"PATCH UIT", /* tag_patch_off */
+	"PATCH AAN", /* tag_patch_on */
 	"120 AAN", /* st_120_on */
 	"120 UIT", /* st_120_off */
 	"GEEN TRUST", /* st_no_trust */
@@ -494,11 +512,14 @@ static const char *const k_pt_br[STR_COUNT] = {
 	"PÁGINA %d / %d", /* page_label */
 	"ATIVAR / DESATIVAR", /* hint_enable */
 	"LIMITE MENOS / MAIS", /* hint_cap */
-	"OBTER AJUSTE", /* hint_preset */
+	"OBTER AJUSTE / PATCH", /* hint_preset */
 	"MOVER", /* hint_move */
 	"SAIR", /* hint_exit */
-	"AJUSTE", /* tag_preset */
-	"AJUSTE OK", /* tag_preset_ok */
+	"AJUSTE DISPONÍVEL", /* tag_preset */
+	"AJUSTE APLICADO", /* tag_preset_ok */
+	"PATCH NECESSÁRIO", /* tag_patch_needed */
+	"PATCH DESATIVADO", /* tag_patch_off */
+	"PATCH ATIVADO", /* tag_patch_on */
 	"120HZ SIM", /* st_120_on */
 	"120HZ NÃO", /* st_120_off */
 	"SEM TRUST", /* st_no_trust */
@@ -572,11 +593,14 @@ static const char *const k_pt_pt[STR_COUNT] = {
 	"PÁGINA %d / %d", /* page_label */
 	"ATIVAR / DESATIVAR", /* hint_enable */
 	"LIMITE MENOS / MAIS", /* hint_cap */
-	"OBTER AJUSTE", /* hint_preset */
+	"OBTER AJUSTE / PATCH", /* hint_preset */
 	"MOVER", /* hint_move */
 	"SAIR", /* hint_exit */
-	"AJUSTE", /* tag_preset */
-	"AJUSTE OK", /* tag_preset_ok */
+	"AJUSTE DISPONÍVEL", /* tag_preset */
+	"AJUSTE APLICADO", /* tag_preset_ok */
+	"PATCH NECESSÁRIO", /* tag_patch_needed */
+	"PATCH DESATIVADO", /* tag_patch_off */
+	"PATCH ATIVADO", /* tag_patch_on */
 	"120HZ SIM", /* st_120_on */
 	"120HZ NÃO", /* st_120_off */
 	"SEM TRUST", /* st_no_trust */

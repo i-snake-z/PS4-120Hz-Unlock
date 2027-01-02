@@ -119,6 +119,45 @@ static int hex64_ok(const char *s)
 
 /* ------------------------------------------------------------- the index --- */
 
+/* One patch name, or ';'-separated names, out of the rest of an ini line (or
+ * of an index line - the syntax is the same). A value is the rest of the line,
+ * trimmed: GoldHEN's patch labels carry spaces and brackets ("60 FPS (With
+ * Deltatime)"), so nothing is tokenised here. */
+static void names_parse(char names[REMOTE_MAX_PATCH][REMOTE_PATCH_LEN], int *count,
+                        char *v)
+{
+	for (;;) {
+		char *semi = strchr(v, ';');
+		char *nm;
+
+		if (semi != NULL)
+			*semi = 0;
+		nm = trim(v);
+		if (*nm != 0 && *count < REMOTE_MAX_PATCH) {
+			snprintf(names[*count], REMOTE_PATCH_LEN, "%s", nm);
+			(*count)++;
+		}
+		if (semi == NULL)
+			return;
+		v = semi + 1;
+	}
+}
+
+/* Past `n` whitespace-separated words of `p`, at the first character of the
+ * next one (the terminating NUL when the line ends there). */
+static char *skip_words(char *p, int n)
+{
+	while (n-- > 0) {
+		while (*p == ' ' || *p == '\t')
+			p++;
+		while (*p != 0 && *p != ' ' && *p != '\t')
+			p++;
+	}
+	while (*p == ' ' || *p == '\t')
+		p++;
+	return p;
+}
+
 int remote_index_load(void)
 {
 	static char buf[NET_TEXT_MAX];
@@ -147,9 +186,30 @@ int remote_index_load(void)
 		line = trim(p);
 		if (*line != 0 && *line != '#' && *line != ';' &&
 		    sscanf(line, "%15s %d %d", tid, &hz, &cap) == 3 && tid_ok(tid)) {
-			snprintf(g_idx[n].tid, sizeof(g_idx[n].tid), "%s", tid);
-			g_idx[n].hz120 = hz ? 1 : 0;
-			g_idx[n].cap = cap;
+			RemotePreset *e = &g_idx[n];
+			char         *rest = skip_words(line, 3);
+
+			memset(e, 0, sizeof(*e));
+			snprintf(e->tid, sizeof(e->tid), "%s", tid);
+			e->hz120 = hz ? 1 : 0;
+			e->cap = cap;
+			/* the GoldHEN half of the line, when the preset needs a
+			 * patch (tools/mkgames.py):
+			 *   TITLE_ID hz120 cap GAMEVER PATCH[;PATCH]
+			 * the version is '-' when the ini has no gamever= */
+			if (*rest != 0) {
+				char *sp = rest;
+
+				while (*sp != 0 && *sp != ' ' && *sp != '\t')
+					sp++;
+				if (*sp != 0) {
+					*sp = 0;
+					if (strcmp(rest, "-") != 0)
+						snprintf(e->gamever,
+						         sizeof(e->gamever), "%s", rest);
+					names_parse(e->patchname, &e->npatches, sp + 1);
+				}
+			}
 			n++;
 		}
 		if (nl == NULL)
@@ -164,6 +224,17 @@ int remote_index_load(void)
 int remote_index_count(void)
 {
 	return g_n;
+}
+
+const RemotePreset *remote_index_entry(const char *tid)
+{
+	int i;
+
+	for (i = 0; i < g_n; i++) {
+		if (strcmp(g_idx[i].tid, tid) == 0)
+			return &g_idx[i];
+	}
+	return NULL;
 }
 
 int remote_index_find(const char *tid, int *hz120, int *cap)
@@ -182,25 +253,34 @@ int remote_index_find(const char *tid, int *hz120, int *cap)
 	return 0;
 }
 
-void remote_index_remember(const char *tid, int hz120, int cap)
+void remote_index_remember(const char *tid, int hz120, int cap, const RemoteIni *ini)
 {
-	int i;
+	RemotePreset *e = NULL;
+	int           i, k;
 
 	if (!tid_ok(tid))
 		return;
 	for (i = 0; i < g_n; i++) {
 		if (strcmp(g_idx[i].tid, tid) == 0) {
-			g_idx[i].hz120 = hz120 ? 1 : 0;
-			g_idx[i].cap = cap;
-			return;
+			e = &g_idx[i];
+			break;
 		}
 	}
-	if (g_n >= REMOTE_MAX_PRESETS)
-		return;
-	snprintf(g_idx[g_n].tid, sizeof(g_idx[g_n].tid), "%s", tid);
-	g_idx[g_n].hz120 = hz120 ? 1 : 0;
-	g_idx[g_n].cap = cap;
-	g_n++;
+	if (e == NULL) {
+		if (g_n >= REMOTE_MAX_PRESETS)
+			return;
+		e = &g_idx[g_n++];
+		memset(e, 0, sizeof(*e));
+		snprintf(e->tid, sizeof(e->tid), "%s", tid);
+	}
+	e->hz120 = hz120 ? 1 : 0;
+	e->cap = cap;
+	if (ini != NULL) {
+		snprintf(e->gamever, sizeof(e->gamever), "%s", ini->gamever);
+		for (k = 0; k < ini->npatches && k < REMOTE_MAX_PATCH; k++)
+			snprintf(e->patchname[k], REMOTE_PATCH_LEN, "%s", ini->patchname[k]);
+		e->npatches = k;
+	}
 }
 
 /* -------------------------------------------------------------- a preset --- */
@@ -217,25 +297,6 @@ void remote_index_remember(const char *tid, int hz120, int cap)
  * reason the file can grow a half the plugin does not read. A value is the rest
  * of the line, trimmed: GoldHEN's patch names carry spaces and brackets
  * ("60 FPS (With Deltatime)"), so no tokenising, and ';' separates two names. */
-static void add_patch(RemoteIni *out, char *v)
-{
-	for (;;) {
-		char *semi = strchr(v, ';');
-		char *nm;
-
-		if (semi != NULL)
-			*semi = 0;
-		nm = trim(v);
-		if (*nm != 0 && out->npatches < REMOTE_MAX_PATCH) {
-			snprintf(out->patchname[out->npatches], REMOTE_PATCH_LEN, "%s", nm);
-			out->npatches++;
-		}
-		if (semi == NULL)
-			return;
-		v = semi + 1;
-	}
-}
-
 static void preset_extra(char *text, RemoteIni *out)
 {
 	char *p = text;
@@ -259,7 +320,7 @@ static void preset_extra(char *text, RemoteIni *out)
 			if (strcmp(k, "gamever") == 0)
 				snprintf(out->gamever, sizeof(out->gamever), "%s", trim(v));
 			else if (strcmp(k, "patchname") == 0)
-				add_patch(out, v);
+				names_parse(out->patchname, &out->npatches, v);
 		}
 		if (nl == NULL)
 			break;

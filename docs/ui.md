@@ -114,14 +114,15 @@ those arrays are the only copy of the graphics (the triangle is its `#068C85`
 glyph on the dark button, 44x44).
 
 ```
-ENABLE / DISABLE   CAP LOWER / HIGHER   GET PRESET    MOVE    EXIT
-     (X)               (L1) (R1)          (triangle) (d-pad)  (O)
+ENABLE / DISABLE   CAP LOWER / HIGHER   GET PRESET / PATCH   MOVE    EXIT
+     (X)               (L1) (R1)             (triangle)      (d-pad)  (O)
 ```
 
-`GET PRESET` is the repo's recommended settings for the card under the cursor:
-Triangle fetches `games/<TITLE_ID>/<TITLE_ID>.ini` and applies it
-([docs/remote.md](remote.md)); with no network the hint still reads the same,
-the message line just says the fetch failed.
+`GET PRESET / PATCH` is the repo's recommended settings for the card under the
+cursor - and, for a title whose preset names one, the GoldHEN patch that goes
+with it: Triangle fetches `games/<TITLE_ID>/<TITLE_ID>.ini` and applies it, then
+offers the patch ([docs/remote.md](remote.md)); with no network the hint still
+reads the same, the message line just says the fetch failed.
 
 The panel itself is a rounded glass rect with a vertical gradient
 (`COL_FOOT_TOP` -> `COL_FOOT_BOT`) and a 3 px teal-to-blue strip along its top
@@ -152,23 +153,42 @@ flip-rate cap, `CAP 60 FPS` (or 120 / 40 / 30) in the accent colour when set and
 `CAP OFF` in grey - `ui_cap_label()` in `ui.c`, driven by `ui_cap_cycle`
 (ascending, OFF / 30 / 40 / 60 / 120: R1 steps forward, L1 back).
 
-Right of the title id sits the **`PRESET`** tag (`draw_tag()`, `TILE_TAG_H` /
-`TILE_TAG_PAD` in `config.h`): a small pill on the same row, drawn from
-`Title.preset` - teal `PRESET` when the repo has settings this card does not
-hold yet, a quiet `PRESET OK` (`COL_OFF` / `COL_DIM`) when the card already is
-the recommendation, nothing when the title has no preset or the console was
-offline. The tag is the only mark on a card that is not about the console's own
-state, and it is deliberately small: the frame colour still carries 120 Hz on /
-off ([docs/remote.md](remote.md)).
+### The tag row
+
+Two tags can sit on a card, and they have a row of their own **across the top of
+the card** - above the icon and the name, `TILE_TAG_Y` from the card's top edge,
+`TILE_TAG_W` (404 px, the whole card) wide. Both are small pills
+(`draw_tag()`, `TILE_TAG_H` / `TILE_TAG_PAD` / `TILE_TAG_GAP` in `config.h`)
+drawn from `Title.preset` and `Title.patch` (`store.h`):
+
+| tag | colour | means |
+|---|---|---|
+| `PRESET AVAILABLE` | yellow `#F3C300` | the repo has settings this card does not hold yet - Triangle would change it |
+| `PRESET APPLIED` | teal `#00AB9F` | the card already is the recommendation (`hz120`, `cap`, `trust=` for this TV) |
+| `PATCH NEEDED` | yellow `#F3C300` | the preset names a GoldHEN patch the console has no copy of for this version |
+| `PATCH DISABLED` | red `#DF0024` | the patch is on the console but switched off - the one that silently costs the frames |
+| `PATCH ENABLED` | teal `#00AB9F` | the patch is there and on |
+
+Yellow is "the app has something to do here", teal "this is as it should be",
+red only the patch that is present and unused. Nothing is drawn when the title
+has no preset in `games/index.txt` (or the console was offline) and when the
+preset names no patch - so most cards have an empty tag row. Both tags fit side
+by side (the widest pair is 366 px of the 404; `tools/mklang.py` checks each
+language's pair), and a tag that would not fit is dropped rather than drawn over
+its neighbour. Before 2027-01 the preset tag shared the title-id row, 86 px wide,
+which is why its wording was `PRESET` / `PRESET OK`; the longer words - and the
+GoldHEN half - are why the row moved ([docs/remote.md](remote.md)).
 
 A one-line name is not left up at the top with a hole under it: `wrap2()` decides
 the line count first, and a title that fits in one line is drawn in the second
-title slot and the three rows under it move up by `TILE_ONE_DY_INFO` - the ink of
-a one-line card spans rows 46..194, centred in the card, exactly the rhythm of a
-two-line card (`TILE_ONE_DY_TITLE`, `TILE_ONE_DY_INFO` in `config.h`). Both the
-`FONT_M` cell (43 rows) and its line pitch (`TILE_TITLE_DY` 37) come from the
-generated font, where the 6 extra rows below the baseline belong to the
-descenders of `y g p j ,` - see `tools/mkfont.py` and the note in `font.h`.
+title slot and the three rows under it move up by `TILE_ONE_DY_INFO` - so the
+ink of a one-line card is centred in the card, the same rhythm as a two-line
+card (`TILE_ONE_DY_TITLE`, `TILE_ONE_DY_INFO` in `config.h`). Both the `FONT_M`
+cell (43 rows) and its line pitch (`TILE_TITLE_DY` 35) come from the generated
+font, where the 6 extra rows below the baseline belong to the descenders of
+`y g p j ,` - see `tools/mkfont.py` and the note in `font.h`. `TILE_TITLE_Y0`
+(40), `TILE_TID_Y` (120), `TILE_STATE1_Y` (158) and `TILE_STATE2_Y` (194) leave
+the tag row and its air above the name and still clear the card's bottom edge.
 
 ---
 
@@ -179,9 +199,9 @@ not a highlight on a dark list:
 
 | swatch | hex | means |
 |---|---|---|
-| red | `#DF0024` | `PLUGIN MISSING`, `NO GOLDHEN` |
-| yellow | `#F3C300` | `OTHER TV`, `NO TRUST`, `TV UNKNOWN`, `NO TITLES FOUND`, output not at 120 Hz |
-| teal | `#00AB9F` | `120 HZ ON`, `PLUGIN OK`, a card that is ready |
+| red | `#DF0024` | `PLUGIN MISSING`, `NO GOLDHEN`, `PATCH DISABLED` |
+| yellow | `#F3C300` | `OTHER TV`, `NO TRUST`, `TV UNKNOWN`, `NO TITLES FOUND`, output not at 120 Hz, `PRESET AVAILABLE`, `PATCH NEEDED` |
+| teal | `#00AB9F` | `120 HZ ON`, `PLUGIN OK`, a card that is ready, `PRESET APPLIED`, `PATCH ENABLED` |
 | blue | `#2E6DB4` | the accent: `n FOUND` pill, `TV ...` chip, the cursor, page pill, ribbon |
 
 Where they are used:

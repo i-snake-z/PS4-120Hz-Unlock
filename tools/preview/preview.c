@@ -34,33 +34,49 @@
 #define UPD_VER "1.0.6"
 
 static Title g_list[N_TITLES] = {
-	{ "APOL00004", "Apollo Save Tool", 1, 40, 0x71CC4D27u, 1, 1 },
-	{ "BLUR00001", "JkFlow", 0, 0, 0, 0, 0 },
-	{ "CHTM00777", "PS4 Cheats Manager", 1, 60, 0x12345678u, 1, 1 },
-	{ "CONT00002", "CONTON Mod Manager", 0, 0, 0, 0, 0 },
-	{ "CUSA00960", "PlayStation Vue", 1, 0, 0, 1, 1 },
-	{ "CUSA01765", "[PROTOTYPE2]", 0, 0, 0, 0, 0 },
-	{ "CUSA02290", "Call of Duty: Black Ops III", 1, 30, 0x71CC4D27u, 1, 1 },
-	{ "CUSA02947", "Helldivers: Super-Earth Ultimate Edition", 0, 120, 0, 0, 0 },
-	{ "CUSA03291", "Dead Island - Definitive Edition", 1, 30, 0x71CC4D27u, 1, 1 },
-	{ "TEST00001", "The Last of Us Part II Remastered", 0, 0, 0, 0, 0 },
-	{ "TEST00002", "Ghost of Tsushima Director's Cut", 1, 0, 0x71CC4D27u, 1, 1 },
-	{ "TEST00003", "Shadow of the Colossus", 0, 60, 0, 0, 0 },
-	{ "TEST00004", "Uncharted 4: A Thief's End", 1, 40, 0x71CC4D27u, 1, 1 },
-	{ "TEST00005", "Ratchet and Clank", 0, 0, 0, 0, 0 },
-	{ "TEST00006", "Gran Turismo Sport", 1, 120, 0xDEADBEEFu, 1, 1 },
-	{ "TEST00007", "Persona 5 Royal", 0, 0, 0, 0, 0 },
-	{ "TEST00008", "Final Fantasy VII Remake", 1, 0, 0x71CC4D27u, 1, 1 },
-	{ "TEST00009", "Horizon Zero Dawn Complete Edition", 0, 30, 0, 0, 0 },
-	{ "TEST00010", "God of War", 1, 0, 0x71CC4D27u, 1, 1 },
-	{ "TEST00011", "Spider-Man Remastered", 0, 0, 0, 0, 0 },
-	{ "TEST00012", "Bloodborne", 1, 40, 0x71CC4D27u, 1, 1 },
-	{ "TEST00013", "Sekiro: Shadows Die Twice", 0, 0, 0, 0, 0 },
-	{ "TEST00014", "Nioh 2 Complete Edition", 1, 0, 0, 1, 1 },
-	{ "TEST00015", "Street Fighter V Champion Edition", 0, 0, 0, 0, 0 },
-	{ "TEST00016", "Tekken 7", 1, 60, 0x71CC4D27u, 1, 1 },
-	{ "TEST00017", "Resident Evil 2", 0, 0, 0, 0, 0 },
-	{ "TEST00018", "Doom Eternal", 1, 0, 0x71CC4D27u, 1, 1 },
+	{ .tid = "APOL00004", .name = "Apollo Save Tool", .hz120 = 1, .cap = 40,
+	  .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "BLUR00001", .name = "JkFlow" },
+	{ .tid = "CHTM00777", .name = "PS4 Cheats Manager", .hz120 = 1, .cap = 60,
+	  .trust = 0x12345678u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "CONT00002", .name = "CONTON Mod Manager" },
+	{ .tid = "CUSA00960", .name = "PlayStation Vue", .hz120 = 1, .cap = 0,
+	  .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "CUSA01765", .name = "[PROTOTYPE2]" },
+	{ .tid = "CUSA02290", .name = "Call of Duty: Black Ops III", .hz120 = 1,
+	  .cap = 30, .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "CUSA02947", .name = "Helldivers: Super-Earth Ultimate Edition",
+	  .cap = 120 },
+	{ .tid = "CUSA03291", .name = "Dead Island - Definitive Edition", .hz120 = 1,
+	  .cap = 30, .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00001", .name = "The Last of Us Part II Remastered" },
+	{ .tid = "TEST00002", .name = "Ghost of Tsushima Director's Cut", .hz120 = 1,
+	  .cap = 0, .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00003", .name = "Shadow of the Colossus", .cap = 60 },
+	{ .tid = "TEST00004", .name = "Uncharted 4: A Thief's End", .hz120 = 1,
+	  .cap = 40, .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00005", .name = "Ratchet and Clank" },
+	{ .tid = "TEST00006", .name = "Gran Turismo Sport", .hz120 = 1, .cap = 120,
+	  .trust = 0xDEADBEEFu, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00007", .name = "Persona 5 Royal" },
+	{ .tid = "TEST00008", .name = "Final Fantasy VII Remake", .hz120 = 1,
+	  .cap = 0, .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00009", .name = "Horizon Zero Dawn Complete Edition",
+	  .cap = 30 },
+	{ .tid = "TEST00010", .name = "God of War", .hz120 = 1, .cap = 0,
+	  .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00011", .name = "Spider-Man Remastered" },
+	{ .tid = "TEST00012", .name = "Bloodborne", .hz120 = 1, .cap = 40,
+	  .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00013", .name = "Sekiro: Shadows Die Twice" },
+	{ .tid = "TEST00014", .name = "Nioh 2 Complete Edition", .hz120 = 1,
+	  .cap = 0, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00015", .name = "Street Fighter V Champion Edition" },
+	{ .tid = "TEST00016", .name = "Tekken 7", .hz120 = 1, .cap = 60,
+	  .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
+	{ .tid = "TEST00017", .name = "Resident Evil 2" },
+	{ .tid = "TEST00018", .name = "Doom Eternal", .hz120 = 1, .cap = 0,
+	  .trust = 0x71CC4D27u, .ini_found = 1, .in_plugins = 1 },
 };
 
 /* A full library - as many titles as the grid can hold - for the page-pill
@@ -251,10 +267,12 @@ static int sha256_check(void)
 	return 0;
 }
 
-/* The PRESET tag of a card is drawn from Title.preset (store.h): 1 = the repo
- * has settings the card does not, 2 = the card already is the recommendation.
- * The app fills it from games/index.txt (remote.c, main.c); the preview sets it
- * on three titles by title id, so both tag looks are in the pictures. */
+/* The two tags of a card are drawn from Title.preset and Title.patch (store.h):
+ * preset 1 = the repo has settings the card does not, 2 = the card already is
+ * the recommendation; patch 1 = the console has no patch for the version,
+ * 2 = the patch is there but off, 3 = on. The app fills both (main.c
+ * preset_mark / patch_mark); the preview sets them on a few titles by id, so
+ * every tag look - and the pair of them on one card - is in the pictures. */
 static void mark_preset(Title *list, int n, const char *tid, int state)
 {
 	int i;
@@ -262,6 +280,16 @@ static void mark_preset(Title *list, int n, const char *tid, int state)
 	for (i = 0; i < n; i++) {
 		if (strcmp(list[i].tid, tid) == 0)
 			list[i].preset = state;
+	}
+}
+
+static void mark_patch(Title *list, int n, const char *tid, int state)
+{
+	int i;
+
+	for (i = 0; i < n; i++) {
+		if (strcmp(list[i].tid, tid) == 0)
+			list[i].patch = state;
 	}
 }
 
@@ -310,12 +338,16 @@ int preview_main(void)
 		return 2;
 	sort_titles(g_list, N_TITLES);
 
-	/* the PRESET tags: Bloodborne and Doom Eternal show the teal tag (their
-	 * cards are not the repo's recommendation), Ghost of Tsushima the quiet
-	 * PRESET OK - all three on the first page, Tekken 7 on the second */
+	/* the tags: Bloodborne (PRESET AVAILABLE + PATCH NEEDED) and Doom Eternal
+	 * (PRESET AVAILABLE + PATCH DISABLED) on the first page, Ghost of Tsushima
+	 * (PRESET APPLIED + PATCH ENABLED) next to them, Tekken 7 alone with the
+	 * preset tag on the second page - every look, and both tags on one card */
 	mark_preset(g_list, N_TITLES, "TEST00012", 1);
+	mark_patch(g_list, N_TITLES, "TEST00012", 1);
 	mark_preset(g_list, N_TITLES, "TEST00018", 1);
+	mark_patch(g_list, N_TITLES, "TEST00018", 2);
 	mark_preset(g_list, N_TITLES, "TEST00002", 2);
+	mark_patch(g_list, N_TITLES, "TEST00002", 3);
 	mark_preset(g_list, N_TITLES, "TEST00016", 1);
 
 	snprintf(msg, sizeof(msg), tr(STR_MSG_CAP_SAVED), g_list[0].tid, ui_cap_label(60));

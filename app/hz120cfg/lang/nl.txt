@@ -23,13 +23,16 @@ page_label = PAGINA %d / %d
 # voettekst
 hint_enable = AAN / UIT
 hint_cap = LIMIET LAGER / HOGER
-hint_preset = PROFIEL HALEN
+hint_preset = PROFIEL / PATCH HALEN
 hint_move = VERPLAATSEN
 hint_exit = STOPPEN
 
 # kaart
-tag_preset = PROFIEL
-tag_preset_ok = PROFIEL OK
+tag_preset = PROFIEL BESCHIKBAAR
+tag_preset_ok = PROFIEL TOEGEPAST
+tag_patch_needed = PATCH NODIG
+tag_patch_off = PATCH UIT
+tag_patch_on = PATCH AAN
 st_120_on = 120 AAN
 st_120_off = 120 UIT
 st_no_trust = GEEN TRUST
