@@ -340,15 +340,15 @@ int preview_main(void)
 
 	/* the tags: Bloodborne (PRESET AVAILABLE + PATCH NEEDED) and Doom Eternal
 	 * (PRESET AVAILABLE + PATCH DISABLED) on the first page, Ghost of Tsushima
-	 * (PRESET APPLIED + PATCH ENABLED) next to them, Tekken 7 alone with the
-	 * preset tag on the second page - every look, and both tags on one card */
+	 * (PRESET APPLIED + PATCH ENABLED) next to them, God of War with the preset
+	 * tag alone - every look, and both tags on one card */
 	mark_preset(g_list, N_TITLES, "TEST00012", 1);
 	mark_patch(g_list, N_TITLES, "TEST00012", 1);
 	mark_preset(g_list, N_TITLES, "TEST00018", 1);
 	mark_patch(g_list, N_TITLES, "TEST00018", 2);
 	mark_preset(g_list, N_TITLES, "TEST00002", 2);
 	mark_patch(g_list, N_TITLES, "TEST00002", 3);
-	mark_preset(g_list, N_TITLES, "TEST00016", 1);
+	mark_preset(g_list, N_TITLES, "TEST00010", 1);
 
 	snprintf(msg, sizeof(msg), tr(STR_MSG_CAP_SAVED), g_list[0].tid, ui_cap_label(60));
 	ui_draw((uint8_t *)g_fb, g_list, N_TITLES, 0, &env, msg);
